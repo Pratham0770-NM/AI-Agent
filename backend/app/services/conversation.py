@@ -1,0 +1,75 @@
+from langchain_core.messages import AIMessage, HumanMessage
+
+from app.agent.graph import agent_graph, checkpointer
+from app.config import ConfigurationError
+
+
+class ConversationError(RuntimeError):
+    """Raised when LangGraph cannot process or reset a conversation."""
+
+
+def run_conversation(
+    conversation_id: str,
+    message: str,
+    history: list[dict] | None = None,
+) -> str:
+    """Run a user message through the compiled LangGraph workflow."""
+    try:
+        config = {"configurable": {"thread_id": conversation_id}}
+        checkpoint = agent_graph.get_state(config)
+        messages = list(checkpoint.values.get("messages", []))
+        if not messages and history:
+            for entry in history:
+                content = entry.get("content", "")
+                if entry.get("role") == "user":
+                    messages.append(HumanMessage(content=content))
+                elif entry.get("role") == "assistant":
+                    messages.append(AIMessage(content=content))
+        if not (
+            messages
+            and isinstance(messages[-1], HumanMessage)
+            and messages[-1].content == message
+        ):
+            messages.append(HumanMessage(content=message))
+        result = agent_graph.invoke(
+            {"messages": messages},
+            config=config,
+        )
+    except ConfigurationError:
+        raise
+    except Exception as exc:
+        raise ConversationError(str(exc)) from exc
+
+    messages = result.get("messages", [])
+    if not messages:
+        raise ConversationError("The agent returned no response.")
+
+    final_message = messages[-1]
+    if isinstance(final_message, AIMessage):
+        content = final_message.content
+    else:
+        content = str(final_message.content)
+    if isinstance(content, list):
+        text_parts = []
+        for block in content:
+            if isinstance(block, str):
+                text_parts.append(block)
+            elif isinstance(block, dict):
+                text = block.get("text")
+                if isinstance(text, str):
+                    text_parts.append(text)
+        content = "\n".join(text_parts)
+    if not content:
+        raise ConversationError("The agent returned an empty response.")
+    return content if isinstance(content, str) else str(content)
+
+
+def reset_conversation(conversation_id: str) -> None:
+    """Delete all checkpointed state for a conversation thread."""
+    delete_thread = getattr(checkpointer, "delete_thread", None)
+    if callable(delete_thread):
+        delete_thread(conversation_id)
+        return
+    raise ConversationError(
+        "The installed LangGraph checkpointer cannot delete conversation threads."
+    )

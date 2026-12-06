@@ -1,0 +1,2595 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BearX — Personal AI Assistant</title>
+  <meta name="bearx-api-base-url" content="" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+          },
+          colors: {
+            obsidian: '#08080c',
+            canvas: '#0c0c12',
+            surface: '#111118',
+            mutedText: '#8e92a4',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #08080c;
+      color: #ffffff;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Architectural subtle background grid with radial fade */
+    .architectural-grid {
+      background-size: 64px 64px;
+      background-image:
+        linear-gradient(to right, rgba(255, 255, 255, 0.032) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.032) 1px, transparent 1px);
+      mask-image: radial-gradient(ellipse 68% 62% at 50% 45%, rgba(0, 0, 0, 1) 15%, rgba(0, 0, 0, 0) 78%);
+      -webkit-mask-image: radial-gradient(ellipse 68% 62% at 50% 45%, rgba(0, 0, 0, 1) 15%, rgba(0, 0, 0, 0) 78%);
+    }
+
+    /* Active Navigation Pill with Signature Right-Edge Metallic Flare */
+    .nav-pill-active {
+      position: relative;
+      background: linear-gradient(
+        90deg,
+        rgba(24, 25, 34, 0.92) 0%,
+        rgba(38, 40, 54, 0.85) 68%,
+        rgba(195, 204, 224, 0.42) 94%,
+        rgba(255, 255, 255, 0.78) 100%
+      );
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.14),
+        inset -6px 0 16px rgba(255, 255, 255, 0.45),
+        0 4px 20px rgba(0, 0, 0, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    /* Activate Super Iridescent Border Card */
+    .super-card {
+      position: relative;
+      border-radius: 14px;
+      background: linear-gradient(145deg, rgba(20, 19, 28, 0.95), rgba(13, 13, 19, 0.98));
+      z-index: 1;
+    }
+
+    .super-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 14px;
+      padding: 1px;
+      background: linear-gradient(
+        135deg,
+        rgba(255, 255, 255, 0.14) 0%,
+        rgba(120, 130, 255, 0.25) 45%,
+        rgba(255, 138, 101, 0.65) 80%,
+        rgba(236, 72, 153, 0.65) 100%
+      );
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+    }
+
+    /* Prompt Container & Multi-Color Backlight Aura */
+    .prompt-aura-wrapper {
+      position: relative;
+    }
+
+    .prompt-aura-glow {
+      position: absolute;
+      top: -18px;
+      right: -14px;
+      width: 230px;
+      height: 155px;
+      border-radius: 28px;
+      background: radial-gradient(
+        circle at 55% 42%,
+        rgba(56, 189, 248, 0.34) 0%,
+        rgba(168, 85, 247, 0.32) 42%,
+        rgba(251, 146, 60, 0.22) 70%,
+        transparent 100%
+      );
+      filter: blur(22px);
+      pointer-events: none;
+      z-index: 0;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+
+    .prompt-aura-wrapper:focus-within .prompt-aura-glow {
+      opacity: 1;
+      transform: scale(1.06);
+    }
+
+    .prompt-box {
+      position: relative;
+      z-index: 1;
+      background: linear-gradient(180deg, rgba(19, 19, 27, 0.94) 0%, rgba(15, 15, 22, 0.97) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      box-shadow:
+        0 20px 50px rgba(0, 0, 0, 0.65),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .prompt-box:focus-within {
+      border-color: rgba(167, 139, 250, 0.38);
+      box-shadow:
+        0 24px 60px rgba(0, 0, 0, 0.75),
+        0 0 28px rgba(139, 92, 246, 0.14),
+        inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    }
+
+    /* Central 3D Glass Plasma Orb Container */
+    .orb-stage {
+      position: relative;
+      width: 172px;
+      height: 172px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      animation: orbFloat 6.5s ease-in-out infinite;
+    }
+
+    .orb-ambient-halo {
+      position: absolute;
+      inset: -26px;
+      border-radius: 9999px;
+      background: radial-gradient(
+        circle at 48% 46%,
+        rgba(255, 115, 64, 0.24) 0%,
+        rgba(56, 189, 248, 0.24) 36%,
+        rgba(168, 85, 247, 0.22) 64%,
+        transparent 76%
+      );
+      filter: blur(22px);
+      pointer-events: none;
+    }
+
+    .orb-sphere {
+      position: relative;
+      width: 164px;
+      height: 164px;
+      border-radius: 9999px;
+      overflow: hidden;
+      background: #07080f;
+      box-shadow:
+        inset 0 2px 10px rgba(255, 255, 255, 0.65),
+        inset 0 -10px 24px rgba(56, 189, 248, 0.45),
+        inset 10px 0 22px rgba(251, 146, 60, 0.35),
+        inset -10px 0 22px rgba(192, 132, 252, 0.42),
+        0 0 36px rgba(56, 189, 248, 0.24),
+        0 14px 34px rgba(0, 0, 0, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+    }
+
+    /* Specular glass dome reflection overlay */
+    .orb-glass-highlight {
+      position: absolute;
+      inset: 0;
+      border-radius: 9999px;
+      background:
+        radial-gradient(ellipse 62% 34% at 50% 11%, rgba(255, 255, 255, 0.48) 0%, rgba(255, 255, 255, 0.06) 58%, transparent 100%),
+        radial-gradient(ellipse 75% 30% at 50% 93%, rgba(165, 243, 252, 0.38) 0%, transparent 75%),
+        radial-gradient(circle at 50% 50%, transparent 56%, rgba(8, 10, 20, 0.55) 100%);
+      pointer-events: none;
+    }
+
+    @keyframes orbFloat {
+      0%, 100% {
+        transform: translateY(0px);
+      }
+      50% {
+        transform: translateY(-7px);
+      }
+    }
+
+    /* Top right dock active bookmark glow */
+    .dock-btn-active {
+      background: radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.22) 0%, rgba(24, 25, 34, 0.9) 75%);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      box-shadow: 0 -2px 14px rgba(255, 255, 255, 0.14), 0 6px 16px rgba(0, 0, 0, 0.5);
+    }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.24);
+    }
+
+    /* Sidebar collapse transition */
+    #sidebar {
+      transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1), padding 0.28s ease;
+    }
+    #sidebar.collapsed {
+      width: 76px;
+      padding-left: 12px;
+      padding-right: 12px;
+    }
+    #sidebar.collapsed .sidebar-label,
+    #sidebar.collapsed .super-card-text,
+    #sidebar.collapsed .brand-name {
+      display: none;
+    }
+    #sidebar.collapsed .nav-item {
+      justify-content: center;
+      padding-left: 0;
+      padding-right: 0;
+    }
+    #sidebar.collapsed .super-card {
+      padding: 12px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .chat-transcript {
+      max-height: min(46vh, 430px);
+      overflow-y: auto;
+      scroll-behavior: auto;
+    }
+
+    .chat-message {
+      animation: messageIn 0.28s ease-out both;
+    }
+
+    @keyframes messageIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .assistant-content {
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 0.9rem;
+      line-height: 1.75;
+    }
+
+    .assistant-content > :first-child { margin-top: 0; }
+    .assistant-content > :last-child { margin-bottom: 0; }
+    .assistant-content p { margin: 0.7rem 0; }
+    .assistant-content h2,
+    .assistant-content h3,
+    .assistant-content h4 {
+      margin: 1.15rem 0 0.5rem;
+      color: #f3f4f6;
+      font-weight: 600;
+      line-height: 1.4;
+      letter-spacing: -0.01em;
+    }
+    .assistant-content h2 { font-size: 1.05rem; }
+    .assistant-content h3 { font-size: 0.98rem; }
+    .assistant-content h4 { font-size: 0.92rem; }
+    .assistant-content ul,
+    .assistant-content ol {
+      margin: 0.65rem 0;
+      padding-left: 1.5rem;
+    }
+    .assistant-content li { margin: 0.3rem 0; padding-left: 0.15rem; }
+    .assistant-content li::marker { color: #a78bfa; }
+    .assistant-content strong { color: #f3f4f6; font-weight: 600; }
+    .assistant-content em { color: #d7d4e4; }
+    .assistant-content a { color: #93c5fd; text-decoration: underline; text-underline-offset: 2px; }
+    .assistant-content blockquote {
+      margin: 0.75rem 0;
+      padding: 0.2rem 0 0.2rem 0.8rem;
+      border-left: 2px solid rgba(167, 139, 250, 0.65);
+      color: #b7bac8;
+    }
+    .assistant-content :not(pre) > code {
+      padding: 0.12rem 0.35rem;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 0.35rem;
+      background: rgba(255, 255, 255, 0.06);
+      color: #ddd6fe;
+      font-size: 0.85em;
+    }
+    .assistant-content pre {
+      position: relative;
+      max-width: 100%;
+      margin: 0.8rem 0;
+      padding: 2.25rem 1rem 0.85rem;
+      overflow-x: auto;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 0.75rem;
+      background: rgba(5, 6, 12, 0.8);
+      color: #e5e7eb;
+      font: 0.82rem/1.65 ui-monospace, SFMono-Regular, Consolas, monospace;
+      white-space: pre;
+    }
+    .assistant-content pre code { color: inherit; }
+    .code-copy-button {
+      position: absolute;
+      top: 0.5rem;
+      right: 0.55rem;
+      z-index: 1;
+      padding: 0.25rem 0.5rem;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 0.45rem;
+      background: rgba(255, 255, 255, 0.06);
+      color: #c4b5fd;
+      font: 500 0.68rem/1.2 Inter, sans-serif;
+      cursor: pointer;
+    }
+    .code-copy-button:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+    .sidebar-history-item { min-width: 0; }
+    .sidebar-history-item:hover .history-actions { opacity: 1; }
+    .history-actions { opacity: 0.72; }
+    .sidebar-history-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .markdown-table-wrap {
+      max-width: 100%;
+      margin: 0.85rem 0;
+      overflow-x: auto;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 0.75rem;
+    }
+    .assistant-content table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+    .assistant-content th,
+    .assistant-content td {
+      min-width: 5rem;
+      padding: 0.55rem 0.75rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+      text-align: left;
+      vertical-align: top;
+    }
+    .assistant-content th {
+      background: rgba(255, 255, 255, 0.045);
+      color: #f3f4f6;
+      font-weight: 600;
+    }
+    .assistant-content tr:last-child td { border-bottom: 0; }
+    .assistant-content hr {
+      margin: 1rem 0;
+      border: 0;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .voice-assistant-overlay {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.5rem;
+      width: min(19rem, calc(100vw - 2.5rem));
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      background: rgba(12, 12, 18, 0.94);
+      box-shadow: 0 18px 55px rgba(0, 0, 0, 0.55), 0 0 30px rgba(139, 92, 246, 0.12);
+      backdrop-filter: blur(18px);
+    }
+    .voice-assistant-overlay.hidden { display: none; }
+    .voice-orb-image {
+      animation: voiceOrbPulse 2.2s ease-in-out infinite;
+      filter: drop-shadow(0 0 15px rgba(56, 189, 248, 0.35));
+    }
+    @keyframes voiceOrbPulse {
+      0%, 100% { transform: scale(0.98); filter: drop-shadow(0 0 12px rgba(56, 189, 248, 0.3)); }
+      50% { transform: scale(1.04); filter: drop-shadow(0 0 25px rgba(168, 85, 247, 0.58)); }
+    }
+
+    .typing-dot {
+      animation: typingBounce 1.2s infinite ease-in-out;
+    }
+
+    .typing-dot:nth-child(2) { animation-delay: 0.15s; }
+    .typing-dot:nth-child(3) { animation-delay: 0.3s; }
+
+    @keyframes typingBounce {
+      0%, 60%, 100% { transform: translateY(0); opacity: 0.45; }
+      30% { transform: translateY(-4px); opacity: 1; }
+    }
+
+    html[data-theme="light"] { color-scheme: light; }
+    html[data-theme="light"],
+    html[data-theme="light"] body {
+      background: #f3f4f8 !important;
+      color: #1f2937 !important;
+    }
+    html[data-theme="light"] #mobileTopHeader,
+    html[data-theme="light"] #sidebar,
+    html[data-theme="light"] main {
+      background: #fff !important;
+      color: #1f2937 !important;
+      border-color: rgba(15, 23, 42, 0.1) !important;
+    }
+    html[data-theme="light"] #mobileTopHeader .text-white,
+    html[data-theme="light"] #sidebar .text-white,
+    html[data-theme="light"] #workspaceTitle,
+    html[data-theme="light"] #heroSection h1 .text-white {
+      color: #111827 !important;
+    }
+    html[data-theme="light"] #workspaceSubtitle,
+    html[data-theme="light"] #sidebar .text-\[\#8e92a4\],
+    html[data-theme="light"] #sidebar .text-\[\#74788a\],
+    html[data-theme="light"] footer {
+      color: #64748b !important;
+    }
+    html[data-theme="light"] #chatResponseSection,
+    html[data-theme="light"] #settingsPage,
+    html[data-theme="light"] #helpPage,
+    html[data-theme="light"] #authModal > div,
+    html[data-theme="light"] #profileModal > div {
+      background: #fff !important;
+      color: #1f2937 !important;
+      border-color: rgba(15, 23, 42, 0.12) !important;
+    }
+    html[data-theme="light"] #settingsPage .text-white,
+    html[data-theme="light"] #settingsPage .text-gray-100,
+    html[data-theme="light"] #settingsPage .text-gray-200,
+    html[data-theme="light"] #settingsPage .text-gray-300,
+    html[data-theme="light"] #helpPage .text-white,
+    html[data-theme="light"] #helpPage .text-gray-100,
+    html[data-theme="light"] #helpPage .text-gray-200,
+    html[data-theme="light"] #helpPage .text-gray-300,
+    html[data-theme="light"] #authModal .text-white,
+    html[data-theme="light"] #authModal .text-gray-100,
+    html[data-theme="light"] #profileModal .text-white,
+    html[data-theme="light"] #profileModal .text-gray-100 {
+      color: #1f2937 !important;
+    }
+    html[data-theme="light"] #settingsPage .text-\[\#8e92a4\],
+    html[data-theme="light"] #helpPage .text-\[\#8e92a4\],
+    html[data-theme="light"] #authModal .text-\[\#8e92a4\],
+    html[data-theme="light"] #profileModal .text-\[\#8e92a4\] {
+      color: #64748b !important;
+    }
+    html[data-theme="light"] #promptForm {
+      background: #fff !important;
+      border-color: rgba(15, 23, 42, 0.16) !important;
+      box-shadow: 0 16px 38px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    }
+    html[data-theme="light"] #promptInput,
+    html[data-theme="light"] #authModal input,
+    html[data-theme="light"] #profileModal input {
+      color: #111827 !important;
+    }
+    html[data-theme="light"] #authModal input,
+    html[data-theme="light"] #profileModal input {
+      background: #f8fafc !important;
+      border-color: rgba(15, 23, 42, 0.14) !important;
+    }
+    html[data-theme="light"] #promptInput::placeholder {
+      color: #64748b !important;
+    }
+    html[data-theme="light"] .chat-message {
+      background: #f1f5f9 !important;
+      border-color: rgba(15, 23, 42, 0.09) !important;
+      color: #1f2937 !important;
+    }
+    html[data-theme="light"] .assistant-content,
+    html[data-theme="light"] #chatTranscript {
+      color: #334155 !important;
+    }
+    html[data-theme="light"] .assistant-content h1,
+    html[data-theme="light"] .assistant-content h2,
+    html[data-theme="light"] .assistant-content h3,
+    html[data-theme="light"] .assistant-content h4,
+    html[data-theme="light"] .assistant-content strong {
+      color: #111827 !important;
+    }
+    html[data-theme="light"] .assistant-content em,
+    html[data-theme="light"] .assistant-content blockquote {
+      color: #475569 !important;
+    }
+    html[data-theme="light"] .nav-item:not(.nav-pill-active),
+    html[data-theme="light"] .mode-pill {
+      color: #475569 !important;
+    }
+    html[data-theme="light"] .nav-pill-active {
+      color: #111827 !important;
+      background: linear-gradient(90deg, #f1f5f9, #e2e8f0) !important;
+      border-color: rgba(15, 23, 42, 0.15) !important;
+      box-shadow: inset 0 1px 0 #fff, 0 4px 16px rgba(15, 23, 42, 0.08) !important;
+    }
+    html[data-theme="light"] [data-theme-choice][aria-pressed="true"] {
+      color: #111827 !important;
+      background: #e2e8f0 !important;
+      border-color: rgba(15, 23, 42, 0.2) !important;
+    }
+    html[data-theme="light"] [data-theme-choice][aria-pressed="false"] {
+      color: #475569 !important;
+    }
+
+    @media (max-width: 640px) {
+      .chat-transcript { max-height: 38vh; }
+    }
+  </style>
+</head>
+<body class="min-h-screen w-full bg-[#08080c] text-white flex flex-col lg:flex-row selection:bg-violet-500/30 selection:text-white">
+
+  <!-- Mobile Top Header (visible only below lg) -->
+  <header id="mobileTopHeader" class="lg:hidden flex items-center justify-between px-4 py-3 border-b border-white/[0.06] bg-[#08080c] sticky top-0 z-40">
+    <div class="flex items-center gap-2.5">
+      <!-- Iridescent Bear SVG Logo -->
+      <svg class="w-7 h-7 shrink-0" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="bearGradMobile" x1="2" y1="6" x2="34" y2="30" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#38BDF8" />
+            <stop offset="45%" stop-color="#A855F7" />
+            <stop offset="80%" stop-color="#F97316" />
+            <stop offset="100%" stop-color="#FACC15" />
+          </linearGradient>
+        </defs>
+        <path d="M6.5 23.5L4.5 26.5H8.5L10.5 23H14.5L14 26.5H17.5L18.5 22.5H23L22.5 26.5H26L27.5 22L31 19.5L32.5 16.5L30 14.5L29 12.5C29 11.5 27.8 11 27 11.8L25.5 12.5C22.5 11.2 17.5 11 13.5 12.2C9.8 13.3 7 15.5 5.8 18.8L4.5 22.5L6.5 23.5Z" fill="url(#bearGradMobile)" />
+        <path d="M13.5 12.2C17.5 11 22.5 11.2 25.5 12.5L21.5 16.5L15 15.5L13.5 12.2Z" fill="white" fill-opacity="0.25" />
+      </svg>
+      <span class="font-semibold text-[17px] tracking-tight text-white">BearX</span>
+    </div>
+    <button id="mobileMenuBtn" aria-label="Toggle Menu" class="p-2 rounded-xl bg-white/[0.04] border border-white/[0.08] text-gray-300 hover:text-white">
+      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="4" y1="7" x2="20" y2="7"></line>
+        <line x1="4" y1="12" x2="20" y2="12"></line>
+        <line x1="4" y1="17" x2="20" y2="17"></line>
+      </svg>
+    </button>
+  </header>
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="mobileBackdrop" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-40 hidden lg:hidden"></div>
+
+  <!-- LEFT SIDEBAR (240px width on desktop, collapsible) -->
+  <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-50 w-[240px] shrink-0 bg-[#08080c] flex flex-col justify-between px-4 py-5 transform -translate-x-full lg:translate-x-0 transition-transform duration-300 border-r border-white/[0.04] lg:border-none">
+    <div class="flex min-h-0 flex-1 flex-col">
+      <!-- Brand Header -->
+      <div class="flex items-center justify-between px-1.5 mb-8">
+        <a href="#" onclick="resetWorkspace(event)" class="flex items-center gap-2.5 group">
+          <!-- Glowing Iridescent Bear Logo SVG -->
+          <div class="relative flex items-center justify-center w-8 h-8">
+            <div class="absolute inset-0 bg-gradient-to-tr from-cyan-400/30 via-purple-500/30 to-orange-400/30 blur-md rounded-full"></div>
+            <svg class="relative w-7 h-7" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="bearLogoGrad" x1="3" y1="8" x2="33" y2="28" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#38BDF8" />
+                  <stop offset="48%" stop-color="#8B5CF6" />
+                  <stop offset="78%" stop-color="#F97316" />
+                  <stop offset="100%" stop-color="#FDE047" />
+                </linearGradient>
+              </defs>
+              <!-- Stylized Geometric Bear Silhouette -->
+              <path d="M6.8 23.2L5 26.5H8.6L10.4 23H14.4L13.9 26.5H17.3L18.4 22.6H22.8L22.3 26.5H25.8L27.2 22.1L30.8 19.6L32.4 16.6L30.1 14.6L29.1 12.6C29 11.6 27.9 11.1 27.1 11.8L25.6 12.6C22.4 11.3 17.5 11.1 13.5 12.3C9.8 13.4 7.1 15.6 5.9 18.8L4.6 22.3L6.8 23.2Z" fill="url(#bearLogoGrad)" />
+              <path d="M13.5 12.3C17.5 11.1 22.4 11.3 25.6 12.6L21.4 16.4L15.2 15.5L13.5 12.3Z" fill="white" fill-opacity="0.28" />
+              <path d="M9.5 15.2L15.2 15.5L13.2 19.8L7.4 18.6L9.5 15.2Z" fill="#38BDF8" fill-opacity="0.35" />
+            </svg>
+          </div>
+          <span class="brand-name font-semibold text-[18px] tracking-[-0.02em] text-white">BearX</span>
+        </a>
+
+        <!-- Sidebar Collapse Toggle Icon -->
+        <button id="collapseSidebarBtn" title="Toggle Sidebar" class="hidden lg:flex items-center justify-center w-7 h-7 rounded-lg text-[#7d8194] hover:text-white hover:bg-white/[0.05] transition-colors">
+          <svg class="w-[17px] h-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="16" rx="3"></rect>
+            <line x1="9" y1="4" x2="9" y2="20"></line>
+            <polyline points="15 10 13 12 15 14"></polyline>
+          </svg>
+        </button>
+      </div>
+
+      <button id="newChatBtn" type="button" class="w-full flex items-center gap-2.5 px-3.5 py-2.5 mb-4 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] border border-white/[0.08] text-[13px] text-gray-100 transition-colors">
+        <svg class="w-4 h-4 text-violet-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <path d="M12 5v14M5 12h14"></path>
+        </svg>
+        <span class="sidebar-label">New Chat</span>
+      </button>
+
+      <!-- Navigation Menu -->
+      <nav class="space-y-1.5" aria-label="Main Navigation">
+        <!-- Intelligence (Default Active State) -->
+        <button
+          data-nav="Intelligence"
+          data-placeholder="Ask about learning, work, code, science, or anything else..."
+          class="nav-item nav-pill-active w-full flex items-center justify-between px-3.5 py-2.5 rounded-full text-[13.5px] font-medium text-white transition-colors duration-200"
+          aria-current="page"
+        >
+          <span class="flex items-center gap-3">
+            <svg class="w-[16px] h-[16px] shrink-0 text-white" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 2L14.2 8.8L21 11L14.2 13.2L12 20L9.8 13.2L3 11L9.8 8.8L12 2Z" />
+              <path d="M19 16L19.8 18.2L22 19L19.8 19.8L19 22L18.2 19.8L16 19L18.2 18.2L19 16Z" opacity="0.85" />
+            </svg>
+            <span class="sidebar-label">Intelligence</span>
+          </span>
+        </button>
+        <button
+          type="button"
+          data-nav="Settings"
+          class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-full text-[13.5px] font-normal text-[#8e92a4] hover:bg-white/[0.04] transition-colors"
+          aria-current="false"
+        >
+          <svg class="w-[16px] h-[16px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="m19.4 15 .1.1a1.8 1.8 0 0 1-2.5 2.5l-.1-.1a1.8 1.8 0 0 0-3 .9v.2a1.8 1.8 0 0 1-3.6 0v-.2a1.8 1.8 0 0 0-3-.9l-.1.1a1.8 1.8 0 1 1-2.5-2.5l.1-.1a1.8 1.8 0 0 0-.9-3h-.2a1.8 1.8 0 0 1 0-3.6h.2a1.8 1.8 0 0 0 .9-3l-.1-.1a1.8 1.8 0 1 1 2.5-2.5l.1.1a1.8 1.8 0 0 0 3-.9v-.2a1.8 1.8 0 0 1 3.6 0v.2a1.8 1.8 0 0 0 3 .9l.1-.1a1.8 1.8 0 1 1 2.5 2.5l-.1.1a1.8 1.8 0 0 0 .9 3h.2a1.8 1.8 0 0 1 0 3.6h-.2a1.8 1.8 0 0 0-.9 3Z"></path>
+          </svg>
+          <span class="sidebar-label">Settings</span>
+        </button>
+        <button
+          type="button"
+          data-nav="Help & Support"
+          class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-full text-[13.5px] font-normal text-[#8e92a4] hover:bg-white/[0.04] transition-colors"
+          aria-current="false"
+        >
+          <svg class="w-[16px] h-[16px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="M9.6 9a2.5 2.5 0 0 1 4.8.8c0 1.7-2.4 2.1-2.4 3.7"></path>
+            <path d="M12 17h.01"></path>
+          </svg>
+          <span class="sidebar-label">Help &amp; Support</span>
+        </button>
+      </nav>
+
+      <section class="mt-6 min-h-0 flex-1 overflow-y-auto" aria-label="Your work">
+        <h2 class="px-2 mb-2 text-[10px] uppercase tracking-[0.16em] font-semibold text-[#74788a]">Recent Chats</h2>
+        <div id="recentChats" class="space-y-1"></div>
+      </section>
+    </div>
+
+    <div class="pt-4 border-t border-white/[0.07]">
+      <button id="profileBtn" type="button" class="w-full flex items-center gap-3 p-2 rounded-xl text-left hover:bg-white/[0.05] transition-colors">
+        <span id="profileAvatar" class="w-8 h-8 rounded-full bg-gradient-to-br from-cyan-500/30 to-violet-500/40 border border-white/10 flex items-center justify-center text-xs font-semibold text-white">B</span>
+        <span class="sidebar-label min-w-0 flex-1">
+          <span id="sidebarUserName" class="block truncate text-[12px] font-medium text-gray-100">Sign in</span>
+          <span id="sidebarUserEmail" class="block truncate text-[10px] text-[#8e92a4]">BearX account</span>
+        </span>
+        <svg class="sidebar-label w-4 h-4 text-[#7d8194]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m9 18 6-6-6-6"></path></svg>
+      </button>
+    </div>
+  </aside>
+
+  <!-- RIGHT CONTENT AREA (Main Workspace + Footer) -->
+  <div class="flex-1 flex flex-col min-h-[calc(100vh-57px)] lg:min-h-screen px-3 pt-3 pb-2.5 lg:pr-4 lg:pt-3.5 lg:pb-3">
+
+    <!-- MAIN ROUNDED WORKSPACE CONTAINER -->
+    <main class="relative flex-1 w-full rounded-[20px] bg-[#0c0c12] border border-white/[0.06] overflow-hidden flex flex-col justify-between shadow-[0_0_80px_rgba(0,0,0,0.75)]">
+
+      <!-- Subtle Architectural Grid Overlay -->
+      <div class="architectural-grid absolute inset-0 pointer-events-none"></div>
+
+      <!-- Subtle Ambient Top-Center & Bottom-Right Radial Lighting -->
+      <div class="absolute top-[22%] left-1/2 -translate-x-1/2 w-[520px] h-[340px] rounded-full bg-gradient-to-tr from-cyan-500/[0.05] via-purple-500/[0.06] to-orange-500/[0.05] blur-3xl pointer-events-none"></div>
+
+      <!-- WORKSPACE TOP BAR -->
+      <header class="relative z-20 flex items-center justify-between px-4 sm:px-6 pt-4 sm:pt-5">
+        <div class="flex flex-col gap-0.5">
+          <h2 id="workspaceTitle" class="text-[13px] font-medium text-gray-100">Intelligence</h2>
+          <p id="workspaceSubtitle" class="text-[10.5px] text-[#8e92a4]">Ask BearX anything</p>
+        </div>
+        <!-- Left: BearX response profile selector -->
+        <div class="hidden" id="modelDropdownContainer">
+          <button
+            id="modelDropdownBtn"
+            class="flex items-center gap-2.5 px-3.5 py-2 rounded-full bg-[#12121a]/90 hover:bg-[#181822] border border-white/[0.08] text-[13px] font-medium text-gray-200 transition-all shadow-sm"
+          >
+            <!-- Mini Colorful Bear Icon -->
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="miniBearGrad" x1="3" y1="8" x2="33" y2="28" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#38BDF8" />
+                  <stop offset="50%" stop-color="#A855F7" />
+                  <stop offset="100%" stop-color="#FB923C" />
+                </linearGradient>
+              </defs>
+              <path d="M6.8 23.2L5 26.5H8.6L10.4 23H14.4L13.9 26.5H17.3L18.4 22.6H22.8L22.3 26.5H25.8L27.2 22.1L30.8 19.6L32.4 16.6L30.1 14.6L29.1 12.6C29 11.6 27.9 11.1 27.1 11.8L25.6 12.6C22.4 11.3 17.5 11.1 13.5 12.3C9.8 13.4 7.1 15.6 5.9 18.8L4.6 22.3L6.8 23.2Z" fill="url(#miniBearGrad)" />
+            </svg>
+            <span id="selectedModelName">BearX</span>
+            <svg class="w-3.5 h-3.5 text-[#8e92a4] ml-0.5 transition-transform duration-200" id="modelChevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </button>
+
+          <!-- Model Selector Menu -->
+          <div id="modelDropdownMenu" class="hidden absolute left-0 mt-2 w-60 rounded-2xl bg-[#13131c]/95 backdrop-blur-xl border border-white/[0.1] shadow-[0_18px_45px_rgba(0,0,0,0.8)] p-1.5 z-30">
+            <button data-model="BearX" class="model-option w-full flex items-start justify-between px-3 py-2.5 rounded-xl bg-white/[0.06] text-left transition-colors">
+              <div>
+                <div class="text-[13px] font-medium text-white">BearX</div>
+                <div class="text-[11px] text-[#8e92a4]">General assistant powered by Gemini</div>
+              </div>
+              <span class="text-cyan-400 text-xs mt-0.5">✓</span>
+            </button>
+            <button data-model="BearX Pro" class="model-option w-full flex items-start justify-between px-3 py-2.5 rounded-xl hover:bg-white/[0.04] text-left transition-colors mt-0.5">
+              <div>
+                <div class="text-[13px] font-medium text-gray-200">BearX Pro</div>
+                <div class="text-[11px] text-[#8e92a4]">Display profile only • same Gemini assistant</div>
+              </div>
+              <span class="text-cyan-400 text-xs mt-0.5 hidden">✓</span>
+            </button>
+            <button data-model="BearX DeFi Quant" class="model-option w-full flex items-start justify-between px-3 py-2.5 rounded-xl hover:bg-white/[0.04] text-left transition-colors mt-0.5">
+              <div>
+                <div class="text-[13px] font-medium text-gray-200">BearX DeFi Quant</div>
+                <div class="text-[11px] text-[#8e92a4]">Display profile only • no live market data</div>
+              </div>
+              <span class="text-cyan-400 text-xs mt-0.5 hidden">✓</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Right: Globe Icon + Wallet Address Pill -->
+        <div class="hidden">
+          <button id="networkBtn" title="Network settings are not connected in this build" class="w-9 h-9 rounded-full bg-[#12121a]/90 hover:bg-[#191924] border border-white/[0.08] flex items-center justify-center text-[#9ca0b3] hover:text-white transition-all">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"></circle>
+              <path d="M3.6 9h16.8"></path>
+              <path d="M3.6 15h16.8"></path>
+              <path d="M11.5 3a17 17 0 0 0 0 18"></path>
+              <path d="M12.5 3a17 17 0 0 1 0 18"></path>
+            </svg>
+          </button>
+
+          <button id="walletPillBtn" title="Wallet connection is not configured" class="flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#12121a]/90 hover:bg-[#191924] border border-white/[0.08] text-[12.5px] font-medium text-gray-200 transition-all">
+            <!-- MetaMask-style Geometric Fox SVG -->
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M20.5 4L13.4 9.2L14.7 6.1L20.5 4Z" fill="#E2761B" />
+              <path d="M3.5 4L10.5 9.3L9.3 6.1L3.5 4Z" fill="#E4761B" />
+              <path d="M17.9 16.5L16 19.4L20.1 20.5L21.3 16.6L17.9 16.5Z" fill="#E4761B" />
+              <path d="M2.7 16.6L3.9 20.5L8 19.4L6.1 16.5L2.7 16.6Z" fill="#E4761B" />
+              <path d="M7.8 11.2L6.6 13L10.7 13.2L10.5 8.8L7.8 11.2Z" fill="#E4761B" />
+              <path d="M16.2 11.2L13.4 8.7L13.3 13.2L17.4 13L16.2 11.2Z" fill="#E4761B" />
+              <path d="M8 19.4L10.4 18.2L8.3 16.6L8 19.4Z" fill="#E4761B" />
+              <path d="M13.6 18.2L16 19.4L15.7 16.6L13.6 18.2Z" fill="#E4761B" />
+              <path d="M10.4 14.8L13.6 14.8L13.2 16.8L10.8 16.8L10.4 14.8Z" fill="#F6851B" />
+            </svg>
+            <span id="walletAddressText" class="tracking-tight">Wallet not connected</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- FLOATING RIGHT-SIDE ACTION DOCK -->
+      <div class="hidden">
+        <!-- Bookmark Button (Highlighted top glow) -->
+        <button id="dockBookmarkBtn" title="Saved Prompts & Watchlist" class="dock-btn-active w-9 h-9 rounded-full flex items-center justify-center text-white transition-all hover:scale-105">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
+          </svg>
+        </button>
+
+        <!-- Copy / Layers Button -->
+        <button id="dockLayersBtn" title="Copy Session Context" class="w-9 h-9 rounded-full bg-[#13131b]/90 hover:bg-[#1b1b26] border border-white/[0.07] flex items-center justify-center text-[#8e92a4] hover:text-white transition-all hover:scale-105">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="9" width="11" height="11" rx="2"></rect>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+          </svg>
+        </button>
+
+        <!-- Info (i) Button -->
+        <button id="dockInfoBtn" title="BearX Protocol Telemetry" class="w-9 h-9 rounded-full bg-[#13131b]/90 hover:bg-[#1b1b26] border border-white/[0.07] flex items-center justify-center text-[#8e92a4] hover:text-white transition-all hover:scale-105">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"></circle>
+            <line x1="12" y1="16" x2="12" y2="12"></line>
+            <line x1="12" y1="8" x2="12.01" y2="8"></line>
+          </svg>
+        </button>
+      </div>
+
+      <!-- CENTER HERO & INTERACTIVE PROMPT SECTION -->
+      <div class="relative z-10 flex-1 flex flex-col items-center justify-center px-4 sm:px-8 py-6 max-w-4xl w-full mx-auto">
+
+        <section id="settingsPage" class="hidden w-full max-w-[720px] rounded-2xl bg-[#111119]/95 border border-white/[0.09] p-5 sm:p-7 shadow-2xl" aria-labelledby="settingsHeading">
+          <h1 id="settingsHeading" class="text-xl font-semibold text-white">Settings</h1>
+          <p class="mt-1 text-sm text-[#8e92a4]">Customize BearX on this browser.</p>
+          <div class="mt-6 border-t border-white/[0.08] pt-5">
+            <h2 class="text-sm font-medium text-gray-100">Appearance</h2>
+            <p class="mt-1 text-xs text-[#8e92a4]">Choose a theme. Your preference is saved in this browser.</p>
+            <div class="mt-3 flex gap-2" role="group" aria-label="Theme">
+              <button id="themeDarkBtn" type="button" data-theme-choice="dark" aria-pressed="true" class="rounded-lg border border-white/10 bg-white/[0.08] px-4 py-2 text-xs text-white transition-colors">Dark</button>
+              <button id="themeLightBtn" type="button" data-theme-choice="light" aria-pressed="false" class="rounded-lg border border-white/10 px-4 py-2 text-xs text-gray-300 hover:bg-white/[0.06] transition-colors">Light</button>
+            </div>
+            <p id="themeStatus" class="mt-2 text-xs text-[#8e92a4]" role="status" aria-live="polite"></p>
+          </div>
+          <div class="mt-5 border-t border-white/[0.08] pt-5">
+            <h2 class="text-sm font-medium text-gray-100">Account</h2>
+            <p id="settingsAccountStatus" class="mt-1 text-xs text-[#8e92a4]">Sign in to manage your account.</p>
+            <div class="mt-3 flex flex-wrap gap-2">
+              <button id="settingsProfileBtn" type="button" class="rounded-lg border border-white/10 px-3.5 py-2 text-xs text-gray-200 hover:bg-white/[0.06] transition-colors">Manage profile</button>
+              <button id="settingsLogoutBtn" type="button" class="hidden rounded-lg border border-red-300/20 px-3.5 py-2 text-xs text-red-200 hover:bg-red-400/[0.08] transition-colors">Log out</button>
+            </div>
+          </div>
+        </section>
+
+        <section id="helpPage" class="hidden w-full max-w-[720px] rounded-2xl bg-[#111119]/95 border border-white/[0.09] p-5 sm:p-7 shadow-2xl" aria-labelledby="helpHeading">
+          <h1 id="helpHeading" class="text-xl font-semibold text-white">Help &amp; Support</h1>
+          <p class="mt-1 text-sm text-[#8e92a4]">Get help using your BearX assistant.</p>
+          <div class="mt-6 space-y-4 border-t border-white/[0.08] pt-5 text-sm text-gray-300">
+            <div>
+              <h2 class="font-medium text-gray-100">Your conversations</h2>
+              <p class="mt-1 text-xs leading-relaxed text-[#8e92a4]">Sign in to save chats, reopen recent conversations, and continue where you left off.</p>
+            </div>
+            <div>
+              <h2 class="font-medium text-gray-100">AI answers</h2>
+              <p class="mt-1 text-xs leading-relaxed text-[#8e92a4]">BearX uses Gemini for responses. Verify important information and avoid sharing sensitive personal data.</p>
+            </div>
+            <div>
+              <h2 class="font-medium text-gray-100">Contact</h2>
+              <p class="mt-1 text-xs leading-relaxed text-[#8e92a4]">For support, email <a class="text-violet-300 underline underline-offset-2" href="mailto:support@bearx.ai">support@bearx.ai</a>.</p>
+            </div>
+          </div>
+          <button type="button" data-nav-return="Intelligence" class="mt-6 rounded-lg border border-white/10 px-3.5 py-2 text-xs text-gray-200 hover:bg-white/[0.06] transition-colors">Back to chat</button>
+        </section>
+
+        <!-- HERO STATE (3D Plasma Orb + Greeting Typography) -->
+        <div id="heroSection" class="flex flex-col items-center text-center mb-9 transition-all duration-300">
+          <!-- 3D Iridescent Glass Plasma Orb -->
+          <div class="orb-stage mb-7">
+            <div class="orb-ambient-halo"></div>
+            <div class="orb-sphere">
+              <canvas id="plasmaOrbCanvas" class="w-full h-full block"></canvas>
+              <div class="orb-glass-highlight"></div>
+            </div>
+          </div>
+
+          <!-- Two-tone Headline Typography -->
+          <h1 class="text-[22px] sm:text-[26px] leading-[1.38] tracking-[-0.02em] font-medium">
+            <span class="block">
+              <span class="text-white">Let's get </span><span class="text-[#8e92a4] font-normal">started.</span>
+            </span>
+            <span class="block mt-0.5">
+              <span class="text-white">How Can I assist </span><span class="text-[#8e92a4] font-normal">You Today?</span>
+            </span>
+          </h1>
+        </div>
+
+        <!-- CHAT RESPONSE CONTAINER (Hidden until user submits a prompt) -->
+        <div id="chatResponseSection" class="hidden w-full max-w-[720px] mb-5 rounded-2xl bg-[#111119]/95 border border-white/[0.09] p-5 shadow-2xl">
+          <div class="flex items-center justify-between pb-3 mb-3 border-b border-white/[0.06]">
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+            <span id="responseModelBadge" class="text-xs font-medium text-gray-200">BearX • Intelligence</span>
+            </div>
+              <button id="resetChatBtn" type="button" class="text-[11.5px] text-[#8e92a4] hover:text-white px-2.5 py-1 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.06] transition-colors">
+                New Chat
+            </button>
+          </div>
+          <div id="chatTranscript" class="chat-transcript text-[13.5px] leading-relaxed text-gray-200 space-y-3 pr-1" aria-live="polite">
+            <div id="chatBottomSentinel" class="h-px w-full" aria-hidden="true"></div>
+          </div>
+          <div id="typingIndicator" class="hidden items-center gap-1.5 mt-3 text-xs text-[#9ca0b3]" role="status" aria-live="polite" aria-label="BearX is thinking">
+            <span id="typingIndicatorLabel">BearX is thinking</span>
+            <span class="typing-dot w-1 h-1 rounded-full bg-cyan-400"></span>
+            <span class="typing-dot w-1 h-1 rounded-full bg-violet-400"></span>
+            <span class="typing-dot w-1 h-1 rounded-full bg-orange-400"></span>
+          </div>
+          <div id="chatErrorPanel" class="hidden mt-3 rounded-xl border border-red-400/20 bg-red-500/[0.07] px-3 py-2.5 text-xs text-red-200">
+            <div id="chatErrorText" class="mb-2"></div>
+            <button id="retryPromptBtn" type="button" class="px-2.5 py-1.5 rounded-lg border border-white/10 bg-white/[0.06] text-white hover:bg-white/[0.1] transition-colors">Retry</button>
+          </div>
+        </div>
+
+        <!-- INTERACTIVE PROMPT INPUT BOX -->
+        <div id="promptArea" class="prompt-aura-wrapper w-full max-w-[720px]">
+          <div id="voiceAssistantOverlay" class="voice-assistant-overlay hidden absolute bottom-full left-1/2 -translate-x-1/2 mb-4 z-20 rounded-2xl p-4" role="status" aria-live="polite" aria-hidden="true">
+            <img id="voiceOrbImage" data-asset-src="./assets/voice-orb.png" alt="BearX voice orb" class="voice-orb-image w-28 h-28 sm:w-32 sm:h-32 object-contain" />
+            <div class="flex items-center gap-3">
+              <span id="voiceListeningLabel" class="text-xs font-medium text-gray-100">Listening...</span>
+              <button id="stopVoiceBtn" type="button" class="px-2.5 py-1 rounded-lg bg-white/[0.06] border border-white/[0.1] text-[11px] text-gray-200 hover:bg-white/[0.1] focus:outline-none focus:ring-2 focus:ring-violet-400" aria-label="Stop voice input">Stop</button>
+            </div>
+          </div>
+          <!-- Ambient Multi-Color Backlight Glow (Top-Right / Right Edge) -->
+          <div class="prompt-aura-glow"></div>
+
+          <form id="promptForm" class="prompt-box rounded-[18px] p-4 sm:p-4.5 flex flex-col justify-between min-h-[146px]">
+            <!-- Top Row: Sparkle Icon + Textarea -->
+            <div class="flex items-start gap-2.5">
+              <svg class="w-4 h-4 mt-1 shrink-0 text-gray-300" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 2L14.2 8.8L21 11L14.2 13.2L12 20L9.8 13.2L3 11L9.8 8.8L12 2Z" />
+                <path d="M19 16L19.8 18.2L22 19L19.8 19.8L19 22L18.2 19.8L16 19L18.2 18.2L19 16Z" opacity="0.85" />
+              </svg>
+              <textarea
+                id="promptInput"
+                rows="2"
+                placeholder="Ask me anything..."
+                class="w-full bg-transparent text-[13.5px] text-white placeholder-[#7d8194] resize-none focus:outline-none leading-relaxed"
+              ></textarea>
+            </div>
+
+            <!-- Bottom Toolbar inside Prompt Box -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-3 mt-1">
+              <!-- Left & Center Action Pills -->
+              <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <button type="button" class="mode-pill flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.06] text-[11.5px] text-[#9ca0b3] hover:text-white transition-colors" data-prompt="Help me create a clear, practical step-by-step plan for: ">
+                  <span class="text-violet-300">✦</span><span>Build a plan</span>
+                </button>
+                <button type="button" class="mode-pill flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.06] text-[11.5px] text-[#9ca0b3] hover:text-white transition-colors" data-prompt="Explain this topic clearly, with a simple example: ">
+                  <span class="text-cyan-300">✧</span><span>Explain a topic</span>
+                </button>
+                <button type="button" class="mode-pill flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.06] text-[11.5px] text-[#9ca0b3] hover:text-white transition-colors" data-prompt="Review and improve the following draft. Keep its meaning and explain the key improvements: ">
+                  <span class="text-amber-200">↗</span><span>Improve a draft</span>
+                </button>
+              </div>
+              <div class="hidden">
+                <!-- Plus (+) Circular Button -->
+                <button
+                  type="button"
+                  id="attachBtn"
+                  title="Attach Wallet Context or Token Contract"
+                  class="w-7 h-7 rounded-full bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.07] flex items-center justify-center text-[#9ca0b3] hover:text-white transition-colors"
+                >
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                  </svg>
+                </button>
+
+                <!-- DeFi Execution Pill -->
+                <button
+                  type="button"
+                  data-mode="DeFi Execution"
+                  data-prompt="Explain the considerations and risks when swapping 2.5 ETH to USDC across decentralized exchanges. Do not claim to execute a transaction or access live prices."
+                  class="mode-pill flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.06] text-[11.5px] text-[#9ca0b3] hover:text-white transition-colors"
+                >
+                  <svg class="w-3.5 h-3.5 text-amber-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="9"></circle>
+                    <polyline points="13 7 9 13 13 13 11 17"></polyline>
+                  </svg>
+                  <span>DeFi Execution</span>
+                </button>
+
+                <!-- DeFi Research Pill -->
+                <button
+                  type="button"
+                  data-mode="DeFi Research"
+                  data-prompt="Explain how to evaluate liquidity depth, large-holder activity, and smart contract audit risks for EigenLayer and Pendle. Do not claim to access live market data."
+                  class="mode-pill flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.06] text-[11.5px] text-[#9ca0b3] hover:text-white transition-colors"
+                >
+                  <svg class="w-3.5 h-3.5 text-pink-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="11" cy="11" r="7"></circle>
+                    <line x1="20" y1="20" x2="16.2" y2="16.2"></line>
+                  </svg>
+                  <span>DeFi Research</span>
+                </button>
+
+                <!-- Yield Research Pill -->
+                <button
+                  type="button"
+                  data-mode="Yield Research"
+                  data-prompt="Explain how to compare stablecoin lending yields, protocol audits, and total value locked. Do not invent current APYs or claim to check live data."
+                  class="mode-pill flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.06] text-[11.5px] text-[#9ca0b3] hover:text-white transition-colors"
+                >
+                  <svg class="w-3.5 h-3.5 text-emerald-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="4" y="3" width="16" height="18" rx="2.5"></rect>
+                    <line x1="9" y1="15" x2="15" y2="9"></line>
+                    <circle cx="9.5" cy="9.5" r="0.8" fill="currentColor"></circle>
+                    <circle cx="14.5" cy="14.5" r="0.8" fill="currentColor"></circle>
+                  </svg>
+                  <span>Yield Research</span>
+                </button>
+
+                <!-- Goal-oriented Tasks Pill -->
+                <button
+                  type="button"
+                  data-mode="Goal-oriented Tasks"
+                  data-prompt="Help me plan a weekly dollar-cost averaging and yield-compounding strategy, including risks. Do not claim to automate trades or guarantee returns."
+                  class="mode-pill flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.06] text-[11.5px] text-[#9ca0b3] hover:text-white transition-colors"
+                >
+                  <svg class="w-3.5 h-3.5 text-rose-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="8"></circle>
+                    <circle cx="12" cy="12" r="4"></circle>
+                    <circle cx="12" cy="12" r="1" fill="currentColor"></circle>
+                  </svg>
+                  <span>Goal-oriented Tasks</span>
+                </button>
+              </div>
+
+              <!-- Right Controls: Microphone + Glowing Periwinkle Up-Arrow Submit -->
+              <div class="flex items-center gap-2 ml-auto">
+                <button
+                  type="button"
+                  id="micBtn"
+                  title="Start voice input"
+                  aria-label="Start voice input"
+                  aria-pressed="false"
+                  class="w-7 h-7 rounded-full hover:bg-white/[0.07] flex items-center justify-center text-[#8e92a4] hover:text-white transition-colors"
+                >
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="9" y="2" width="6" height="11" rx="3"></rect>
+                    <path d="M5 10a7 7 0 0 0 14 0"></path>
+                    <line x1="12" y1="17" x2="12" y2="21"></line>
+                  </svg>
+                </button>
+
+                <button
+                  type="submit"
+                  id="submitPromptBtn"
+                  title="Send Prompt"
+                  class="w-7 h-7 rounded-full bg-gradient-to-tr from-[#7c69ef] to-[#a78bfa] hover:brightness-110 active:scale-95 flex items-center justify-center text-white shadow-[0_0_16px_rgba(139,92,246,0.65)] transition-all"
+                >
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="12" y1="19" x2="12" y2="5"></line>
+                    <polyline points="6 11 12 5 18 11"></polyline>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Subtle bottom spacer inside canvas -->
+      <div class="h-4"></div>
+    </main>
+
+    <!-- BOTTOM FOOTER BAR -->
+    <footer class="flex items-center justify-between px-2 pt-2.5 text-[11.5px] text-[#7d8194]">
+      <div>© 2026 BearX. All rights reserved.</div>
+      <span>BearX Personal AI Assistant</span>
+    </footer>
+  </div>
+
+  <!-- SLEEK MODAL FOR "ACTIVATE SUPER" & INFO -->
+  <div id="superModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-md">
+    <div class="super-card w-full max-w-md p-6 shadow-2xl border border-white/10">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2.5">
+          <span class="w-8 h-8 rounded-full bg-gradient-to-tr from-amber-500/20 via-pink-500/20 to-violet-500/20 border border-white/15 flex items-center justify-center text-amber-300">✦</span>
+          <h3 class="text-base font-semibold text-white">BearX Super Intelligence</h3>
+        </div>
+        <button id="closeSuperModal" class="text-gray-400 hover:text-white p-1 rounded-lg hover:bg-white/10">✕</button>
+      </div>
+      <p class="text-xs text-[#8e92a4] leading-relaxed mb-4">
+        Wallet, market-data, trading, and automation integrations are not connected in this build. BearX can currently answer questions through its Gemini-powered assistant.
+      </p>
+      <ul class="space-y-2 text-xs text-gray-200 mb-5">
+        <li class="flex items-center gap-2"><span class="text-[#8e92a4]">•</span> Trading actions are unavailable</li>
+        <li class="flex items-center gap-2"><span class="text-[#8e92a4]">•</span> Live market data is not connected</li>
+        <li class="flex items-center gap-2"><span class="text-[#8e92a4]">•</span> Automation integrations are not configured</li>
+      </ul>
+      <div class="flex items-center justify-end gap-2.5">
+        <button id="cancelSuperModal" class="px-4 py-2 rounded-xl text-xs text-gray-300 hover:text-white bg-white/[0.05] hover:bg-white/[0.1] transition-colors">Maybe Later</button>
+        <button id="confirmSuperModal" class="px-4 py-2 rounded-xl text-xs font-medium text-white bg-gradient-to-r from-violet-600 via-fuchsia-500 to-orange-500 hover:brightness-110 shadow-lg transition-all">Got it</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SUBTLE FLOATING TOAST NOTIFICATION -->
+  <div id="toastNotification" class="fixed bottom-6 right-6 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-300">
+    <div class="px-4 py-2.5 rounded-xl bg-[#161622]/95 border border-white/[0.12] text-xs text-gray-100 shadow-2xl backdrop-blur-md flex items-center gap-2">
+      <span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
+      <span id="toastText">Copied to clipboard</span>
+    </div>
+  </div>
+
+  <div id="authModal" class="fixed inset-0 z-[70] hidden items-center justify-center p-4 bg-black/80 backdrop-blur-md" role="dialog" aria-modal="true" aria-labelledby="authHeading">
+    <div class="relative w-full max-w-md rounded-2xl border border-white/[0.1] bg-[#111119] p-6 sm:p-7 shadow-2xl">
+      <button id="authCloseBtn" type="button" class="absolute right-4 top-4 rounded-lg p-2 text-gray-400 hover:bg-white/[0.06] hover:text-white" aria-label="Close sign in">✕</button>
+      <div class="flex items-center gap-3 mb-6">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400/20 via-violet-500/25 to-orange-400/20 border border-white/[0.1] flex items-center justify-center text-violet-200">✦</div>
+        <div>
+          <h2 id="authHeading" class="text-lg font-semibold text-white">Welcome back</h2>
+          <p id="authSubtitle" class="mt-0.5 text-xs text-[#8e92a4]">Sign in to your BearX account</p>
+        </div>
+      </div>
+      <form id="authForm" class="space-y-4">
+        <label id="authNameWrap" class="hidden text-xs text-gray-300">
+          Name
+          <input id="authName" name="name" autocomplete="name" maxlength="80" class="mt-1.5 w-full rounded-xl border border-white/[0.1] bg-[#0b0b11] px-3.5 py-3 text-sm text-white placeholder-[#73778a] focus:outline-none focus:border-violet-400/50" placeholder="Your name" />
+        </label>
+        <label class="block text-xs text-gray-300">
+          Email address
+          <input id="authEmail" name="email" type="email" autocomplete="email" required maxlength="254" class="mt-1.5 w-full rounded-xl border border-white/[0.1] bg-[#0b0b11] px-3.5 py-3 text-sm text-white placeholder-[#73778a] focus:outline-none focus:border-violet-400/50" placeholder="you@example.com" />
+        </label>
+        <label class="block text-xs text-gray-300">
+          Password
+          <span class="relative mt-1.5 block">
+            <input id="authPassword" name="password" type="password" autocomplete="current-password" required maxlength="128" class="w-full rounded-xl border border-white/[0.1] bg-[#0b0b11] px-3.5 py-3 pr-16 text-sm text-white placeholder-[#73778a] focus:outline-none focus:border-violet-400/50" placeholder="Enter your password" />
+            <button id="passwordToggle" type="button" class="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-violet-300 hover:text-white">Show</button>
+          </span>
+          <span id="passwordHint" class="hidden mt-1.5 text-[10px] text-[#85899b]">Use at least 10 characters, including a letter and a number.</span>
+        </label>
+        <div id="authErrorMessage" class="hidden rounded-lg border border-red-400/20 bg-red-500/[0.07] px-3 py-2 text-xs text-red-200" role="alert"></div>
+        <button id="authSubmitBtn" type="submit" class="w-full rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-500 px-4 py-3 text-sm font-medium text-white shadow-lg hover:brightness-110 disabled:opacity-60">Sign In</button>
+      </form>
+      <p class="mt-5 text-center text-xs text-[#8e92a4]">
+        <span id="authSwitchLabel">New to BearX?</span>
+        <button id="authSwitchBtn" type="button" class="ml-1 font-medium text-violet-300 hover:text-white">Create an account</button>
+      </p>
+    </div>
+  </div>
+
+  <div id="profileModal" class="fixed inset-0 z-[70] hidden items-center justify-center p-4 bg-black/80 backdrop-blur-md" role="dialog" aria-modal="true" aria-labelledby="profileHeading">
+    <div class="w-full max-w-md rounded-2xl border border-white/[0.1] bg-[#111119] p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-5">
+        <div>
+          <h2 id="profileHeading" class="text-base font-semibold text-white">Your Profile</h2>
+          <p class="mt-1 text-xs text-[#8e92a4]">Manage your BearX account details.</p>
+        </div>
+        <button id="profileCloseBtn" type="button" class="p-2 rounded-lg text-gray-400 hover:text-white hover:bg-white/[0.06]" aria-label="Close profile">✕</button>
+      </div>
+      <form id="profileForm" class="space-y-4">
+        <label class="block text-xs text-gray-300">Name
+          <input id="profileName" name="name" required maxlength="80" class="mt-1.5 w-full rounded-xl border border-white/[0.1] bg-[#0b0b11] px-3.5 py-3 text-sm text-white focus:outline-none focus:border-violet-400/50" />
+        </label>
+        <label class="block text-xs text-gray-300">Email address
+          <input id="profileEmail" name="email" type="email" required maxlength="254" class="mt-1.5 w-full rounded-xl border border-white/[0.1] bg-[#0b0b11] px-3.5 py-3 text-sm text-white focus:outline-none focus:border-violet-400/50" />
+        </label>
+        <div id="profileErrorMessage" class="hidden rounded-lg border border-red-400/20 bg-red-500/[0.07] px-3 py-2 text-xs text-red-200" role="alert"></div>
+        <div class="flex items-center justify-between pt-2">
+          <button id="logoutBtn" type="button" class="rounded-xl border border-red-300/15 px-3.5 py-2.5 text-xs text-red-200 hover:bg-red-400/[0.08]">Log Out</button>
+          <button type="submit" class="rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-500 px-4 py-2.5 text-xs font-medium text-white hover:brightness-110">Save Profile</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * 1. HIGH-CRAFT 3D SWIRLING PLASMA ORB RENDERER (HTML5 Canvas)
+     * Renders luminous organic ribbons of electric cyan, fiery amber-orange,
+     * magenta, and deep violet inside the central 164px glass sphere.
+     */
+    (function initPlasmaOrb() {
+      const canvas = document.getElementById('plasmaOrbCanvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const promptField = document.getElementById('promptInput');
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const size = 164;
+      canvas.width = size * dpr;
+      canvas.height = size * dpr;
+      ctx.scale(dpr, dpr);
+
+      let t = 0;
+      let isOrbVisible = false;
+      let orbFrameId = null;
+      let lastFrameTime = 0;
+
+      function drawOrb(timestamp) {
+        if (!isOrbVisible || document.hidden) {
+          orbFrameId = null;
+          return;
+        }
+        if (lastFrameTime && timestamp - lastFrameTime < 1000 / 30) {
+          orbFrameId = requestAnimationFrame(drawOrb);
+          return;
+        }
+
+        const elapsed = lastFrameTime ? Math.min(timestamp - lastFrameTime, 100) : 1000 / 30;
+        lastFrameTime = timestamp;
+        ctx.clearRect(0, 0, size, size);
+
+        // Deep cosmic sphere base
+        const baseGrad = ctx.createRadialGradient(size * 0.45, size * 0.4, 8, size * 0.5, size * 0.5, size * 0.5);
+        baseGrad.addColorStop(0, '#131629');
+        baseGrad.addColorStop(0.65, '#090a14');
+        baseGrad.addColorStop(1, '#05060c');
+        ctx.fillStyle = baseGrad;
+        ctx.fillRect(0, 0, size, size);
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+
+        // Upper/Left Fiery Amber-Orange & Coral Plasma Ribbon
+        const warmGrad = ctx.createLinearGradient(15, 45, 150, 105);
+        warmGrad.addColorStop(0, 'rgba(255, 107, 53, 0.88)');
+        warmGrad.addColorStop(0.45, 'rgba(255, 168, 76, 0.95)');
+        warmGrad.addColorStop(0.8, 'rgba(236, 72, 153, 0.78)');
+        warmGrad.addColorStop(1, 'rgba(139, 92, 246, 0.35)');
+
+        ctx.filter = 'blur(7px)';
+        ctx.beginPath();
+        ctx.moveTo(8, 78 + Math.sin(t) * 6);
+        ctx.bezierCurveTo(
+          48, 46 + Math.cos(t * 0.9) * 12,
+          105, 86 + Math.sin(t * 1.1) * 12,
+          156, 62 + Math.cos(t * 0.8) * 8
+        );
+        ctx.bezierCurveTo(
+          132, 96 + Math.sin(t) * 8,
+          65, 76 + Math.cos(t) * 10,
+          10, 92
+        );
+        ctx.closePath();
+        ctx.fillStyle = warmGrad;
+        ctx.fill();
+
+        // Lower/Center Electric Cyan & Sapphire Wave Ribbon
+        const cyanGrad = ctx.createLinearGradient(12, 95, 154, 85);
+        cyanGrad.addColorStop(0, 'rgba(14, 165, 233, 0.85)');
+        cyanGrad.addColorStop(0.42, 'rgba(56, 189, 248, 0.98)');
+        cyanGrad.addColorStop(0.75, 'rgba(165, 243, 252, 0.95)');
+        cyanGrad.addColorStop(1, 'rgba(168, 85, 247, 0.75)');
+
+        ctx.beginPath();
+        ctx.moveTo(10, 86 + Math.cos(t * 1.1) * 5);
+        ctx.bezierCurveTo(
+          54, 114 + Math.sin(t * 0.95) * 11,
+          106, 74 + Math.cos(t * 1.05) * 11,
+          156, 94 + Math.sin(t * 0.85) * 7
+        );
+        ctx.bezierCurveTo(
+          122, 124 + Math.cos(t) * 8,
+          56, 128 + Math.sin(t) * 8,
+          14, 102
+        );
+        ctx.closePath();
+        ctx.fillStyle = cyanGrad;
+        ctx.fill();
+
+        // Crisp luminous core filament across the equator
+        ctx.filter = 'blur(2.5px)';
+        ctx.strokeStyle = 'rgba(255, 250, 240, 0.88)';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(14, 82 + Math.sin(t) * 4);
+        ctx.bezierCurveTo(
+          58, 66 + Math.cos(t * 0.9) * 9,
+          104, 96 + Math.sin(t * 1.1) * 9,
+          150, 78 + Math.cos(t * 0.8) * 5
+        );
+        ctx.stroke();
+
+        // Upper-right & lower-left iridescent caustic arcs
+        ctx.filter = 'blur(8px)';
+        const caustic1 = ctx.createRadialGradient(126, 36, 2, 126, 36, 44);
+        caustic1.addColorStop(0, 'rgba(253, 224, 71, 0.75)');
+        caustic1.addColorStop(0.5, 'rgba(236, 72, 153, 0.45)');
+        caustic1.addColorStop(1, 'transparent');
+        ctx.fillStyle = caustic1;
+        ctx.beginPath();
+        ctx.arc(126 + Math.sin(t * 0.7) * 4, 36 + Math.cos(t * 0.7) * 4, 44, 0, Math.PI * 2);
+        ctx.fill();
+
+        const caustic2 = ctx.createRadialGradient(42, 124, 2, 42, 124, 48);
+        caustic2.addColorStop(0, 'rgba(56, 189, 248, 0.72)');
+        caustic2.addColorStop(0.55, 'rgba(99, 102, 241, 0.42)');
+        caustic2.addColorStop(1, 'transparent');
+        ctx.fillStyle = caustic2;
+        ctx.beginPath();
+        ctx.arc(42 + Math.cos(t * 0.7) * 4, 124 + Math.sin(t * 0.7) * 4, 48, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+
+        t += 0.018 * elapsed / (1000 / 60);
+        orbFrameId = requestAnimationFrame(drawOrb);
+      }
+
+      function startOrbAnimation() {
+        if (isOrbVisible && !document.hidden && canvas.getClientRects().length && document.activeElement !== promptField && orbFrameId === null) {
+          lastFrameTime = 0;
+          orbFrameId = requestAnimationFrame(drawOrb);
+        }
+      }
+
+      function stopOrbAnimation() {
+        if (orbFrameId !== null) cancelAnimationFrame(orbFrameId);
+        orbFrameId = null;
+        lastFrameTime = 0;
+      }
+
+      if ('IntersectionObserver' in window) {
+        const observer = new IntersectionObserver((entries) => {
+          isOrbVisible = entries.some((entry) => entry.isIntersecting);
+          if (isOrbVisible) startOrbAnimation();
+          else stopOrbAnimation();
+        });
+        observer.observe(canvas);
+      } else {
+        isOrbVisible = true;
+        startOrbAnimation();
+      }
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) stopOrbAnimation();
+        else startOrbAnimation();
+      });
+      promptField?.addEventListener('focus', stopOrbAnimation);
+      promptField?.addEventListener('blur', startOrbAnimation);
+    })();
+
+    /**
+     * 2. INTERACTIVE UI STATE & MICRO-INTERACTIONS
+     */
+    const toastEl = document.getElementById('toastNotification');
+    const toastTextEl = document.getElementById('toastText');
+    let toastTimer = null;
+
+    function showToast(message) {
+      toastTextEl.textContent = message;
+      toastEl.classList.remove('opacity-0', 'translate-y-2');
+      toastEl.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastEl.classList.add('opacity-0', 'translate-y-2');
+        toastEl.classList.remove('opacity-100', 'translate-y-0');
+      }, 2600);
+    }
+
+    // Sidebar Collapse Toggle (Desktop)
+    const sidebar = document.getElementById('sidebar');
+    const collapseSidebarBtn = document.getElementById('collapseSidebarBtn');
+    collapseSidebarBtn?.addEventListener('click', () => {
+      sidebar.classList.toggle('collapsed');
+    });
+
+    // Mobile Sidebar Drawer
+    const mobileMenuBtn = document.getElementById('mobileMenuBtn');
+    const mobileBackdrop = document.getElementById('mobileBackdrop');
+
+    function closeMobileMenu() {
+      sidebar.classList.add('-translate-x-full');
+      mobileBackdrop.classList.add('hidden');
+    }
+
+    mobileMenuBtn?.addEventListener('click', () => {
+      sidebar.classList.remove('-translate-x-full');
+      mobileBackdrop.classList.remove('hidden');
+    });
+    mobileBackdrop?.addEventListener('click', closeMobileMenu);
+
+    // Navigation Item Switching
+    const navItems = document.querySelectorAll('.nav-item');
+    const promptInput = document.getElementById('promptInput');
+
+    navItems.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        switchWorkspacePage(btn.getAttribute('data-nav'));
+      });
+    });
+
+    // Model Selector Dropdown
+    const modelDropdownBtn = document.getElementById('modelDropdownBtn');
+    const modelDropdownMenu = document.getElementById('modelDropdownMenu');
+    const modelChevron = document.getElementById('modelChevron');
+    const selectedModelName = document.getElementById('selectedModelName');
+    const responseModelBadge = document.getElementById('responseModelBadge');
+
+    modelDropdownBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const isHidden = modelDropdownMenu.classList.contains('hidden');
+      modelDropdownMenu.classList.toggle('hidden');
+      modelChevron.style.transform = isHidden ? 'rotate(180deg)' : 'rotate(0deg)';
+    });
+
+    document.querySelectorAll('.model-option').forEach((option) => {
+      option.addEventListener('click', () => {
+        const model = option.getAttribute('data-model');
+        selectedModelName.textContent = model;
+        responseModelBadge.textContent = 'BearX';
+
+        document.querySelectorAll('.model-option').forEach((opt) => {
+          opt.classList.remove('bg-white/[0.06]');
+          opt.querySelector('span')?.classList.add('hidden');
+        });
+        option.classList.add('bg-white/[0.06]');
+        option.querySelector('span')?.classList.remove('hidden');
+
+        modelDropdownMenu.classList.add('hidden');
+        modelChevron.style.transform = 'rotate(0deg)';
+        showToast(`Selected ${model} display profile; BearX still uses the configured Gemini model`);
+      });
+    });
+
+    document.addEventListener('click', () => {
+      modelDropdownMenu?.classList.add('hidden');
+      if (modelChevron) modelChevron.style.transform = 'rotate(0deg)';
+    });
+
+    // Wallet status
+    const walletPillBtn = document.getElementById('walletPillBtn');
+    walletPillBtn?.addEventListener('click', () => {
+      showToast('Wallet connection is not configured in this build');
+    });
+
+    // Right Floating Dock Actions
+    document.getElementById('dockBookmarkBtn')?.addEventListener('click', () => {
+      showToast('Saved prompts and watchlists are not configured yet');
+    });
+    document.getElementById('dockLayersBtn')?.addEventListener('click', () => {
+      copyText(chatTranscript.innerText || 'No BearX conversation yet.', 'Session transcript copied');
+    });
+    document.getElementById('dockInfoBtn')?.addEventListener('click', () => {
+      showToast('Protocol telemetry is not connected in this build');
+    });
+    document.getElementById('networkBtn')?.addEventListener('click', () => {
+      showToast('Network selection is not connected in this build');
+    });
+
+    // Activate Super Modal
+    const superModal = document.getElementById('superModal');
+    const activateSuperBtn = document.getElementById('activateSuperBtn');
+    const closeSuperModal = document.getElementById('closeSuperModal');
+    const cancelSuperModal = document.getElementById('cancelSuperModal');
+    const confirmSuperModal = document.getElementById('confirmSuperModal');
+
+    activateSuperBtn?.addEventListener('click', () => {
+      superModal.classList.remove('hidden');
+      superModal.classList.add('flex');
+    });
+
+    [closeSuperModal, cancelSuperModal].forEach((el) => {
+      el?.addEventListener('click', () => {
+        superModal.classList.add('hidden');
+        superModal.classList.remove('flex');
+      });
+    });
+
+    confirmSuperModal?.addEventListener('click', () => {
+      superModal.classList.add('hidden');
+      superModal.classList.remove('flex');
+      showToast('Super features are not configured in this build');
+    });
+
+    // Prompt Action Pills
+    const modePills = document.querySelectorAll('.mode-pill');
+    modePills.forEach((pill) => {
+      pill.addEventListener('click', () => {
+        modePills.forEach((p) => p.classList.remove('border-white/25', 'bg-white/[0.09]', 'text-white'));
+        pill.classList.add('border-white/25', 'bg-white/[0.09]', 'text-white');
+        promptInput.value = pill.getAttribute('data-prompt') || '';
+        promptInput.focus();
+      });
+    });
+
+    document.getElementById('attachBtn')?.addEventListener('click', () => {
+      showToast('File attachments are not enabled yet');
+    });
+
+    const micBtn = document.getElementById('micBtn');
+    const voiceOrbImage = document.getElementById('voiceOrbImage');
+    const voiceAssistantOverlay = document.getElementById('voiceAssistantOverlay');
+    const stopVoiceBtn = document.getElementById('stopVoiceBtn');
+    let voiceRecognition = null;
+    let voiceStarting = false;
+
+    async function loadVoiceOrbImage() {
+      const imagePath = voiceOrbImage.dataset.assetSrc;
+      try {
+        const response = await fetch(imagePath, { method: 'HEAD', cache: 'no-store' });
+        if (!response.ok) return false;
+      } catch (error) {
+        return false;
+      }
+
+      if (voiceOrbImage.complete && voiceOrbImage.naturalWidth > 0) return true;
+
+      return new Promise((resolve) => {
+        const finish = (loaded) => {
+          voiceOrbImage.removeEventListener('load', onLoad);
+          voiceOrbImage.removeEventListener('error', onError);
+          resolve(loaded);
+        };
+        const onLoad = () => finish(voiceOrbImage.naturalWidth > 0);
+        const onError = () => finish(false);
+        voiceOrbImage.addEventListener('load', onLoad, { once: true });
+        voiceOrbImage.addEventListener('error', onError, { once: true });
+        voiceOrbImage.src = imagePath;
+        if (voiceOrbImage.complete) finish(voiceOrbImage.naturalWidth > 0);
+      });
+    }
+
+    function hideVoiceOverlay() {
+      voiceAssistantOverlay.classList.add('hidden');
+      voiceAssistantOverlay.setAttribute('aria-hidden', 'true');
+      micBtn.setAttribute('aria-pressed', 'false');
+      micBtn.setAttribute('aria-label', 'Start voice input');
+      micBtn.title = 'Start voice input';
+      micBtn.classList.remove('bg-white/[0.07]', 'text-white');
+    }
+
+    function stopVoiceInput() {
+      const recognition = voiceRecognition;
+      voiceRecognition = null;
+      hideVoiceOverlay();
+      if (recognition) {
+        try {
+          recognition.stop();
+        } catch (error) {
+          if (error.name !== 'InvalidStateError') {
+            showToast('Voice input could not be stopped. Check microphone permissions.');
+          }
+        }
+      }
+    }
+
+    function microphoneErrorMessage(errorCode) {
+      const messages = {
+        'not-allowed': 'Microphone access was denied. Allow microphone access for this site and try again.',
+        'service-not-allowed': 'The browser voice service is unavailable.',
+        'no-speech': 'No speech was detected. Try speaking again.',
+        'audio-capture': 'No microphone was found. Check your microphone and try again.',
+        network: 'The browser voice service could not connect. Check your network.'
+      };
+      return messages[errorCode] || 'Voice input stopped. Check microphone permissions and try again.';
+    }
+
+    async function startVoiceInput() {
+      if (voiceStarting) return;
+      voiceStarting = true;
+      try {
+        if (!(await loadVoiceOrbImage())) {
+          showToast('Voice orb image not found or unavailable at ./assets/voice-orb.png');
+          return;
+        }
+
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SpeechRecognition) {
+          showToast('Voice input is not supported by this browser');
+          return;
+        }
+
+        const recognition = new SpeechRecognition();
+        recognition.interimResults = false;
+        recognition.continuous = false;
+        const browserLanguage = (navigator.language || 'en-US').toLowerCase();
+        recognition.lang = browserLanguage.startsWith('kn')
+          ? 'kn-IN'
+          : (browserLanguage.startsWith('hi') ? 'hi-IN' : (navigator.language || 'en-US'));
+
+        recognition.onstart = () => {
+          if (voiceRecognition !== recognition) return;
+          voiceAssistantOverlay.classList.remove('hidden');
+          voiceAssistantOverlay.setAttribute('aria-hidden', 'false');
+          micBtn.setAttribute('aria-pressed', 'true');
+          micBtn.setAttribute('aria-label', 'Stop voice input');
+          micBtn.title = 'Stop voice input';
+          micBtn.classList.add('bg-white/[0.07]', 'text-white');
+        };
+        recognition.onresult = (event) => {
+          const transcript = event.results?.[0]?.[0]?.transcript;
+          if (transcript) {
+            promptInput.value = transcript;
+            promptInput.focus();
+          }
+        };
+        recognition.onerror = (event) => showToast(microphoneErrorMessage(event.error));
+        recognition.onend = () => {
+          if (voiceRecognition === recognition) {
+            voiceRecognition = null;
+            hideVoiceOverlay();
+          }
+        };
+
+        voiceRecognition = recognition;
+        try {
+          recognition.start();
+        } catch (error) {
+          voiceRecognition = null;
+          hideVoiceOverlay();
+          showToast(microphoneErrorMessage(error.name === 'NotAllowedError' ? 'not-allowed' : ''));
+        }
+      } finally {
+        voiceStarting = false;
+      }
+    }
+
+    micBtn?.addEventListener('click', () => {
+      if (voiceRecognition) {
+        stopVoiceInput();
+      } else {
+        startVoiceInput();
+      }
+    });
+    stopVoiceBtn?.addEventListener('click', stopVoiceInput);
+
+    document.getElementById('contactUsBtn')?.addEventListener('click', (e) => {
+      e.preventDefault();
+      showToast('Support channel: support@bearx.ai');
+    });
+
+    // BearX chat integration
+    const configuredApiBaseUrl = document.querySelector('meta[name="bearx-api-base-url"]')?.content.trim();
+    const isLocalDevelopment = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+    const API_BASE_URL = (configuredApiBaseUrl || (isLocalDevelopment ? 'http://127.0.0.1:8001' : '')).replace(/\/+$/, '');
+    const promptForm = document.getElementById('promptForm');
+    const promptArea = document.getElementById('promptArea');
+    const heroSection = document.getElementById('heroSection');
+    const chatResponseSection = document.getElementById('chatResponseSection');
+    const settingsPage = document.getElementById('settingsPage');
+    const helpPage = document.getElementById('helpPage');
+    const workspaceTitle = document.getElementById('workspaceTitle');
+    const workspaceSubtitle = document.getElementById('workspaceSubtitle');
+    const settingsAccountStatus = document.getElementById('settingsAccountStatus');
+    const settingsLogoutBtn = document.getElementById('settingsLogoutBtn');
+    const themeStatus = document.getElementById('themeStatus');
+    const chatTranscript = document.getElementById('chatTranscript');
+    const chatBottomSentinel = document.getElementById('chatBottomSentinel');
+    const typingIndicator = document.getElementById('typingIndicator');
+    const typingIndicatorLabel = document.getElementById('typingIndicatorLabel');
+    const chatErrorPanel = document.getElementById('chatErrorPanel');
+    const chatErrorText = document.getElementById('chatErrorText');
+    const retryPromptBtn = document.getElementById('retryPromptBtn');
+    const submitPromptBtn = document.getElementById('submitPromptBtn');
+    const resetChatBtn = document.getElementById('resetChatBtn');
+    const newChatBtn = document.getElementById('newChatBtn');
+    const recentChatsEl = document.getElementById('recentChats');
+    const authModal = document.getElementById('authModal');
+    const authCloseBtn = document.getElementById('authCloseBtn');
+    const authForm = document.getElementById('authForm');
+    const authHeading = document.getElementById('authHeading');
+    const authSubtitle = document.getElementById('authSubtitle');
+    const authNameWrap = document.getElementById('authNameWrap');
+    const authNameInput = document.getElementById('authName');
+    const authEmailInput = document.getElementById('authEmail');
+    const authPasswordInput = document.getElementById('authPassword');
+    const authSubmitBtn = document.getElementById('authSubmitBtn');
+    const authErrorMessage = document.getElementById('authErrorMessage');
+    const authSwitchLabel = document.getElementById('authSwitchLabel');
+    const authSwitchBtn = document.getElementById('authSwitchBtn');
+    const passwordHint = document.getElementById('passwordHint');
+    const passwordToggle = document.getElementById('passwordToggle');
+    const profileModal = document.getElementById('profileModal');
+    const profileForm = document.getElementById('profileForm');
+    const profileNameInput = document.getElementById('profileName');
+    const profileEmailInput = document.getElementById('profileEmail');
+    const profileErrorMessage = document.getElementById('profileErrorMessage');
+    const sidebarUserName = document.getElementById('sidebarUserName');
+    const sidebarUserEmail = document.getElementById('sidebarUserEmail');
+    const profileAvatar = document.getElementById('profileAvatar');
+    const profileBtn = document.getElementById('profileBtn');
+
+    let conversationId = null;
+    let currentUser = null;
+    let authMode = 'login';
+    let isSending = false;
+    let isCreatingConversation = false;
+    let lastPrompt = '';
+    let lastPromptRequestId = null;
+    let transcriptScrollFrame = null;
+    let workspaceHasMessages = false;
+
+    function switchWorkspacePage(requestedPage) {
+      const page = ['Settings', 'Help & Support'].includes(requestedPage)
+        ? requestedPage
+        : 'Intelligence';
+      const isChatPage = page === 'Intelligence';
+
+      settingsPage.classList.toggle('hidden', page !== 'Settings');
+      helpPage.classList.toggle('hidden', page !== 'Help & Support');
+      promptArea.classList.toggle('hidden', !isChatPage);
+      heroSection.classList.toggle('hidden', !isChatPage || workspaceHasMessages);
+      chatResponseSection.classList.toggle('hidden', !isChatPage || !workspaceHasMessages);
+      workspaceTitle.textContent = page;
+      workspaceSubtitle.textContent = page === 'Settings'
+        ? 'Make BearX yours'
+        : (page === 'Help & Support' ? 'Support and getting started' : 'Ask BearX anything');
+
+      navItems.forEach((item) => {
+        const active = item.getAttribute('data-nav') === page;
+        item.classList.toggle('nav-pill-active', active);
+        item.classList.toggle('text-white', active);
+        item.classList.toggle('font-medium', active);
+        item.classList.toggle('text-[#8e92a4]', !active);
+        item.classList.toggle('font-normal', !active);
+        item.setAttribute('aria-current', active ? 'page' : 'false');
+      });
+
+      if (isChatPage) {
+        promptInput.setAttribute('placeholder', 'Ask about learning, work, code, science, or anything else...');
+      }
+      if (page === 'Settings') updateSettingsAccount();
+      closeMobileMenu();
+    }
+
+    function updateSettingsAccount() {
+      settingsAccountStatus.textContent = currentUser
+        ? `Signed in as ${currentUser.email}`
+        : 'Sign in to manage your account and saved conversations.';
+      settingsLogoutBtn.classList.toggle('hidden', !currentUser);
+    }
+
+    function savedTheme() {
+      try {
+        return window.localStorage.getItem('bearx_theme') === 'light' ? 'light' : 'dark';
+      } catch (error) {
+        console.warn('BearX could not read the saved theme preference.', error);
+        return 'dark';
+      }
+    }
+
+    function applyTheme(theme, persist = false) {
+      const selectedTheme = theme === 'light' ? 'light' : 'dark';
+      document.documentElement.dataset.theme = selectedTheme;
+      document.documentElement.classList.toggle('dark', selectedTheme === 'dark');
+      document.querySelectorAll('[data-theme-choice]').forEach((button) => {
+        const selected = button.getAttribute('data-theme-choice') === selectedTheme;
+        button.setAttribute('aria-pressed', String(selected));
+        button.classList.toggle('bg-white/[0.08]', selected);
+        button.classList.toggle('text-white', selected);
+        button.classList.toggle('text-gray-300', !selected);
+      });
+      themeStatus.textContent = `${selectedTheme === 'dark' ? 'Dark' : 'Light'} theme is active.`;
+      if (!persist) return;
+      try {
+        window.localStorage.setItem('bearx_theme', selectedTheme);
+      } catch (error) {
+        themeStatus.textContent = 'Theme changed for this session, but browser storage is unavailable.';
+        console.warn('BearX could not save the theme preference.', error);
+      }
+    }
+
+    applyTheme(savedTheme());
+    document.querySelectorAll('[data-theme-choice]').forEach((button) => {
+      button.addEventListener('click', () => applyTheme(button.getAttribute('data-theme-choice'), true));
+    });
+    document.querySelectorAll('[data-nav-return]').forEach((button) => {
+      button.addEventListener('click', () => switchWorkspacePage(button.getAttribute('data-nav-return')));
+    });
+    document.getElementById('settingsProfileBtn').addEventListener('click', () => profileBtn.click());
+    settingsLogoutBtn.addEventListener('click', () => document.getElementById('logoutBtn').click());
+
+    function timestamp(value) {
+      return new Intl.DateTimeFormat(undefined, {
+        hour: '2-digit',
+        minute: '2-digit'
+      }).format(value ? new Date(value) : new Date());
+    }
+
+    function scrollTranscript(behavior = 'smooth') {
+      if (transcriptScrollFrame !== null) {
+        cancelAnimationFrame(transcriptScrollFrame);
+      }
+      transcriptScrollFrame = requestAnimationFrame(() => {
+        chatTranscript.scrollTo({
+          top: chatTranscript.scrollHeight,
+          behavior
+        });
+        transcriptScrollFrame = null;
+      });
+    }
+
+    function clearTranscript() {
+      if (transcriptScrollFrame !== null) {
+        cancelAnimationFrame(transcriptScrollFrame);
+        transcriptScrollFrame = null;
+      }
+      chatTranscript.replaceChildren(chatBottomSentinel);
+      chatTranscript.scrollTop = 0;
+    }
+
+    async function copyText(text, successMessage) {
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch (error) {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+      }
+      showToast(successMessage);
+    }
+
+    function appendUserMessage(text, createdAt, shouldScroll = true) {
+      const message = document.createElement('div');
+      message.className = 'chat-message ml-auto max-w-[88%] rounded-2xl rounded-br-md bg-violet-500/[0.14] border border-violet-300/[0.12] px-3.5 py-2.5';
+      const content = document.createElement('div');
+      content.className = 'whitespace-pre-wrap break-words text-gray-100';
+      content.textContent = text;
+      const time = document.createElement('div');
+      time.className = 'mt-1 text-[10px] text-[#a5a8b8] text-right';
+      time.textContent = timestamp(createdAt);
+      message.append(content, time);
+      chatTranscript.insertBefore(message, chatBottomSentinel);
+      if (shouldScroll) scrollTranscript();
+    }
+
+    function renderInlineMarkdown(text) {
+      const fragment = document.createDocumentFragment();
+      const tokenPattern = /(\*\*[^*\n]+\*\*|__[^_\n]+__|`[^`\n]+`|\*[^*\n]+\*|_[^_\n]+_|\[[^\]]+\]\(https?:\/\/[^\s)]+\))/g;
+      let lastIndex = 0;
+      let match;
+
+      while ((match = tokenPattern.exec(text)) !== null) {
+        fragment.append(document.createTextNode(text.slice(lastIndex, match.index)));
+        const token = match[0];
+        let element;
+
+        if (token.startsWith('**') || token.startsWith('__')) {
+          element = document.createElement('strong');
+          element.textContent = token.slice(2, -2);
+        } else if (token.startsWith('`')) {
+          element = document.createElement('code');
+          element.textContent = token.slice(1, -1);
+        } else if (token.startsWith('*') || token.startsWith('_')) {
+          element = document.createElement('em');
+          element.textContent = token.slice(1, -1);
+        } else {
+          const linkMatch = token.match(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/);
+          const url = linkMatch ? new URL(linkMatch[2]) : null;
+          if (linkMatch && url && (url.protocol === 'https:' || url.protocol === 'http:')) {
+            element = document.createElement('a');
+            element.href = url.href;
+            element.target = '_blank';
+            element.rel = 'noopener noreferrer';
+            element.textContent = linkMatch[1];
+          } else {
+            element = document.createTextNode(token);
+          }
+        }
+
+        fragment.append(element);
+        lastIndex = tokenPattern.lastIndex;
+      }
+
+      fragment.append(document.createTextNode(text.slice(lastIndex)));
+      return fragment;
+    }
+
+    function splitMarkdownTableRow(line) {
+      let source = line.trim();
+      if (source.startsWith('|')) source = source.slice(1);
+      if (source.endsWith('|')) source = source.slice(0, -1);
+      const cells = [];
+      let cell = '';
+
+      for (let index = 0; index < source.length; index += 1) {
+        if (source[index] === '\\' && source[index + 1] === '|') {
+          cell += '|';
+          index += 1;
+        } else if (source[index] === '|') {
+          cells.push(cell.trim());
+          cell = '';
+        } else {
+          cell += source[index];
+        }
+      }
+      cells.push(cell.trim());
+      return cells;
+    }
+
+    function isMarkdownTableSeparator(line) {
+      const cells = splitMarkdownTableRow(line);
+      return cells.length > 1 && cells.every((cell) => /^:?-{3,}:?$/.test(cell));
+    }
+
+    function appendInlineLines(element, lines) {
+      lines.forEach((line, index) => {
+        if (index > 0) element.append(document.createTextNode(' '));
+        element.append(renderInlineMarkdown(line.trim()));
+      });
+    }
+
+    function renderAssistantMarkdown(markdown, container) {
+      const lines = markdown.replace(/\r\n?/g, '\n').split('\n');
+      let index = 0;
+      const isUnordered = (line) => /^\s*[-+*]\s+/.test(line);
+      const isOrdered = (line) => /^\s*\d+[.)]\s+/.test(line);
+      const isSpecialBlock = (line, nextLine = '') => (
+        /^\s*$/.test(line)
+        || /^\s*```/.test(line)
+        || /^\s{0,3}#{1,6}\s+/.test(line)
+        || /^\s{0,3}>\s?/.test(line)
+        || /^\s*(?:[-*_]\s*){3,}$/.test(line)
+        || isUnordered(line)
+        || isOrdered(line)
+        || (line.includes('|') && isMarkdownTableSeparator(nextLine))
+      );
+
+      while (index < lines.length) {
+        const line = lines[index];
+        const trimmed = line.trim();
+        if (!trimmed) {
+          index += 1;
+          continue;
+        }
+
+        const fence = trimmed.match(/^```([\w+#.-]*)\s*$/);
+        if (fence) {
+          const codeLines = [];
+          index += 1;
+          while (index < lines.length && !/^\s*```\s*$/.test(lines[index])) {
+            codeLines.push(lines[index]);
+            index += 1;
+          }
+          if (index < lines.length) index += 1;
+          const pre = document.createElement('pre');
+          const code = document.createElement('code');
+          if (fence[1]) code.className = `language-${fence[1]}`;
+          code.textContent = codeLines.join('\n');
+          pre.append(code);
+          if (window.hljs) window.hljs.highlightElement(code);
+          const copyCodeButton = document.createElement('button');
+          copyCodeButton.type = 'button';
+          copyCodeButton.className = 'code-copy-button';
+          copyCodeButton.textContent = 'Copy code';
+          copyCodeButton.setAttribute('aria-label', 'Copy code block');
+          copyCodeButton.addEventListener('click', () => copyText(code.textContent, 'Code copied'));
+          pre.append(copyCodeButton);
+          container.append(pre);
+          continue;
+        }
+
+        const heading = trimmed.match(/^(#{1,6})\s+(.+)$/);
+        if (heading) {
+          const level = Math.min(heading[1].length + 1, 4);
+          const element = document.createElement(`h${level}`);
+          element.append(renderInlineMarkdown(heading[2]));
+          container.append(element);
+          index += 1;
+          continue;
+        }
+
+        if (/^(?:[-*_]\s*){3,}$/.test(trimmed)) {
+          container.append(document.createElement('hr'));
+          index += 1;
+          continue;
+        }
+
+        if (/^\s{0,3}>\s?/.test(line)) {
+          const quoteLines = [];
+          while (index < lines.length && /^\s{0,3}>\s?/.test(lines[index])) {
+            quoteLines.push(lines[index].replace(/^\s{0,3}>\s?/, ''));
+            index += 1;
+          }
+          const quote = document.createElement('blockquote');
+          const paragraph = document.createElement('p');
+          appendInlineLines(paragraph, quoteLines);
+          quote.append(paragraph);
+          container.append(quote);
+          continue;
+        }
+
+        if (line.includes('|') && index + 1 < lines.length && isMarkdownTableSeparator(lines[index + 1])) {
+          const headers = splitMarkdownTableRow(line);
+          index += 2;
+          const rows = [];
+          while (index < lines.length && lines[index].includes('|') && lines[index].trim()) {
+            rows.push(splitMarkdownTableRow(lines[index]));
+            index += 1;
+          }
+          const wrapper = document.createElement('div');
+          wrapper.className = 'markdown-table-wrap';
+          const table = document.createElement('table');
+          const thead = document.createElement('thead');
+          const headerRow = document.createElement('tr');
+          headers.forEach((value) => {
+            const cell = document.createElement('th');
+            cell.append(renderInlineMarkdown(value));
+            headerRow.append(cell);
+          });
+          thead.append(headerRow);
+          table.append(thead);
+          const tbody = document.createElement('tbody');
+          rows.forEach((row) => {
+            const tr = document.createElement('tr');
+            headers.forEach((_, cellIndex) => {
+              const cell = document.createElement('td');
+              cell.append(renderInlineMarkdown(row[cellIndex] || ''));
+              tr.append(cell);
+            });
+            tbody.append(tr);
+          });
+          table.append(tbody);
+          wrapper.append(table);
+          container.append(wrapper);
+          continue;
+        }
+
+        if (isUnordered(line) || isOrdered(line)) {
+          const ordered = isOrdered(line);
+          const list = document.createElement(ordered ? 'ol' : 'ul');
+          const itemPattern = ordered ? /^\s*\d+[.)]\s+(.*)$/ : /^\s*[-+*]\s+(.*)$/;
+          while (index < lines.length) {
+            const item = lines[index].match(itemPattern);
+            if (!item) break;
+            const listItem = document.createElement('li');
+            listItem.append(renderInlineMarkdown(item[1]));
+            list.append(listItem);
+            index += 1;
+          }
+          container.append(list);
+          continue;
+        }
+
+        const paragraphLines = [line];
+        index += 1;
+        while (index < lines.length && !isSpecialBlock(lines[index], lines[index + 1] || '')) {
+          paragraphLines.push(lines[index]);
+          index += 1;
+        }
+        const paragraph = document.createElement('p');
+        appendInlineLines(paragraph, paragraphLines);
+        container.append(paragraph);
+      }
+    }
+
+    function createAssistantMessage(text, createdAt) {
+      const message = document.createElement('div');
+      message.className = 'chat-message mr-auto max-w-[94%] rounded-2xl rounded-bl-md bg-white/[0.035] border border-white/[0.07] px-3.5 py-2.5';
+      const content = document.createElement('div');
+      content.className = 'assistant-content text-gray-200';
+      const renderedContent = document.createElement('div');
+      renderAssistantMarkdown(text, renderedContent);
+      const footer = document.createElement('div');
+      footer.className = 'mt-2 flex items-center justify-between gap-2';
+      const time = document.createElement('span');
+      time.className = 'text-[10px] text-[#8e92a4]';
+      time.textContent = timestamp(createdAt);
+      footer.append(time);
+      message.append(content, footer);
+      return { message, content, renderedContent };
+    }
+
+    function appendAssistantMessage(text, createdAt, shouldScroll = true) {
+      const { message, content, renderedContent } = createAssistantMessage(text, createdAt);
+      while (renderedContent.firstChild) content.append(renderedContent.firstChild);
+      chatTranscript.insertBefore(message, chatBottomSentinel);
+      if (shouldScroll) scrollTranscript();
+    }
+
+    async function appendNodeProgressively(source, target, message, expectedConversationId) {
+      if (!message.isConnected || conversationId !== expectedConversationId) return false;
+
+      if (source.nodeType === Node.TEXT_NODE) {
+        const characters = Array.from(source.textContent || '');
+        if (!characters.length) return true;
+        const output = document.createTextNode('');
+        target.append(output);
+        for (let index = 0; index < characters.length; index += 80) {
+          if (!message.isConnected || conversationId !== expectedConversationId) return false;
+          output.appendData(characters.slice(index, index + 80).join(''));
+          scrollTranscript('auto');
+          if (index + 80 < characters.length) {
+            await new Promise((resolve) => requestAnimationFrame(resolve));
+          }
+        }
+        return true;
+      }
+
+      if (source.nodeType !== Node.ELEMENT_NODE) {
+        target.append(source.cloneNode(true));
+        return true;
+      }
+
+      if (source.tagName === 'PRE') {
+        target.append(source);
+        scrollTranscript('auto');
+        return true;
+      }
+
+      const element = source.cloneNode(false);
+      target.append(element);
+      for (const child of Array.from(source.childNodes)) {
+        if (!await appendNodeProgressively(child, element, message, expectedConversationId)) return false;
+      }
+      return true;
+    }
+
+    async function appendAssistantMessageProgressively(text, createdAt, expectedConversationId) {
+      const { message, content, renderedContent } = createAssistantMessage(text, createdAt);
+      chatTranscript.insertBefore(message, chatBottomSentinel);
+      for (const block of Array.from(renderedContent.childNodes)) {
+        if (!await appendNodeProgressively(block, content, message, expectedConversationId)) break;
+      }
+      if (message.isConnected) scrollTranscript('auto');
+    }
+
+    function showChatError(message) {
+      chatErrorText.textContent = message;
+      chatErrorPanel.classList.remove('hidden');
+    }
+
+    function hideChatError() {
+      chatErrorPanel.classList.add('hidden');
+      chatErrorText.textContent = '';
+    }
+
+    async function sendPrompt(query, isRetry = false) {
+      if (isSending) return;
+      const cleanQuery = query.trim();
+      if (!cleanQuery) {
+        promptInput.focus();
+        return;
+      }
+      if (!currentUser) {
+        openAuthModal();
+        return;
+      }
+
+      if (!conversationId) {
+        if (isCreatingConversation) return;
+        isCreatingConversation = true;
+        try {
+          await createNewChat(false);
+        } catch (error) {
+          showChatError(error.message || 'Could not start a new conversation. Please try again.');
+          return;
+        } finally {
+          isCreatingConversation = false;
+        }
+      }
+      if (!conversationId) return;
+
+      isSending = true;
+      const requestId = isRetry && lastPrompt === cleanQuery && lastPromptRequestId
+        ? lastPromptRequestId
+        : createRequestId();
+      lastPrompt = cleanQuery;
+      lastPromptRequestId = requestId;
+      workspaceHasMessages = true;
+      if (!heroSection.classList.contains('hidden')) heroSection.classList.add('hidden');
+      if (chatResponseSection.classList.contains('hidden')) chatResponseSection.classList.remove('hidden');
+      hideChatError();
+      if (!isRetry) appendUserMessage(cleanQuery, undefined, false);
+      promptInput.value = '';
+      promptInput.focus();
+      submitPromptBtn.disabled = true;
+      submitPromptBtn.classList.add('opacity-60', 'cursor-not-allowed');
+      typingIndicator.classList.remove('hidden');
+      typingIndicator.classList.add('flex');
+      scrollTranscript(isRetry ? 'auto' : 'smooth');
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 60000);
+      const requestConversationId = conversationId;
+
+      try {
+        const result = await apiRequest('/chat', {
+          method: 'POST',
+          body: {
+            message: cleanQuery,
+            conversation_id: requestConversationId,
+            request_id: requestId
+          },
+          signal: controller.signal
+        });
+        if (typeof result.answer !== 'string' || !result.answer.trim()) {
+          throw new Error('BearX returned an empty answer. Please retry.');
+        }
+        if (conversationId === requestConversationId) {
+          typingIndicatorLabel.textContent = 'BearX is responding';
+          typingIndicator.setAttribute('aria-label', 'BearX is responding');
+          await appendAssistantMessageProgressively(
+            result.answer,
+            new Date().toISOString(),
+            requestConversationId
+          );
+        }
+        try {
+          await loadConversations();
+        } catch (error) {
+          showToast('Message saved, but the recent chat list could not refresh.');
+        }
+      } catch (error) {
+        const message = error.name === 'AbortError'
+          ? 'The request timed out. Please retry.'
+          : (error.message || 'BearX could not complete the request. Please try again.');
+        if (conversationId === requestConversationId) showChatError(message);
+      } finally {
+        clearTimeout(timeoutId);
+        typingIndicatorLabel.textContent = 'BearX is thinking';
+        typingIndicator.setAttribute('aria-label', 'BearX is thinking');
+        typingIndicator.classList.add('hidden');
+        typingIndicator.classList.remove('flex');
+        submitPromptBtn.disabled = false;
+        submitPromptBtn.classList.remove('opacity-60', 'cursor-not-allowed');
+        isSending = false;
+      }
+    }
+
+    function handlePromptSubmit(e) {
+      if (e) e.preventDefault();
+      sendPrompt(promptInput.value);
+    }
+
+    function createRequestId() {
+      if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+        return window.crypto.randomUUID();
+      }
+      const bytes = new Uint8Array(16);
+      window.crypto.getRandomValues(bytes);
+      return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+    }
+
+    promptForm?.addEventListener('submit', handlePromptSubmit);
+
+    // Submit on Enter (Shift+Enter for newline)
+    promptInput?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey && !isSending) {
+        e.preventDefault();
+        handlePromptSubmit();
+      }
+    });
+
+    async function resetWorkspace(e) {
+      if (e) e.preventDefault();
+      if (isSending) return;
+      await createNewChat();
+    }
+
+    resetChatBtn?.addEventListener('click', resetWorkspace);
+    retryPromptBtn?.addEventListener('click', () => {
+      if (lastPrompt) sendPrompt(lastPrompt, true);
+    });
+
+    function showModal(modal) {
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function hideModal(modal) {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function openAuthModal() {
+      setAuthMode('login');
+      showModal(authModal);
+    }
+
+    authCloseBtn.addEventListener('click', () => hideModal(authModal));
+    function setAuthError(message) {
+      authErrorMessage.textContent = message;
+      authErrorMessage.classList.remove('hidden');
+    }
+
+    function setAuthMode(mode) {
+      authMode = mode;
+      const registering = mode === 'register';
+      authHeading.textContent = registering ? 'Create your account' : 'Welcome back';
+      authSubtitle.textContent = registering
+        ? 'Start your personal BearX workspace'
+        : 'Sign in to your BearX account';
+      authSubmitBtn.textContent = registering ? 'Create Account' : 'Sign In';
+      authSwitchLabel.textContent = registering ? 'Already have an account?' : 'New to BearX?';
+      authSwitchBtn.textContent = registering ? 'Sign in' : 'Create an account';
+      authNameWrap.classList.toggle('hidden', !registering);
+      authNameWrap.classList.toggle('block', registering);
+      authNameInput.required = registering;
+      authPasswordInput.autocomplete = registering ? 'new-password' : 'current-password';
+      passwordHint.classList.toggle('hidden', !registering);
+      authErrorMessage.classList.add('hidden');
+      authErrorMessage.textContent = '';
+    }
+
+    async function apiRequest(path, options = {}) {
+      if (!API_BASE_URL) {
+        throw new Error('Backend URL is not configured. Set the bearx-api-base-url meta value in index.html for this deployment.');
+      }
+      const headers = { Accept: 'application/json' };
+      if (options.body !== undefined) headers['Content-Type'] = 'application/json';
+      let response;
+      try {
+        response = await fetch(`${API_BASE_URL}${path}`, {
+          method: options.method || 'GET',
+          headers,
+          body: options.body === undefined ? undefined : JSON.stringify(options.body),
+          credentials: 'include',
+          signal: options.signal
+        });
+      } catch (error) {
+        if (error instanceof TypeError) {
+          throw new Error(
+            `Cannot connect to BearX at ${API_BASE_URL}. Check that the backend is running and allows ${window.location.origin} in CORS.`
+          );
+        }
+        throw error;
+      }
+
+      const data = response.status === 204
+        ? {}
+        : await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const detail = Array.isArray(data.detail)
+          ? data.detail.map((item) => item.msg).join(' ')
+          : (data.detail || data.error);
+        const error = new Error(detail || `Request failed (${response.status}).`);
+        error.status = response.status;
+        if (response.status === 401 && currentUser) {
+          currentUser = null;
+          updateSidebarUser();
+          openAuthModal();
+        }
+        throw error;
+      }
+      return data;
+    }
+
+    function updateSidebarUser() {
+      if (currentUser) {
+        sidebarUserName.textContent = currentUser.name;
+        sidebarUserEmail.textContent = currentUser.email;
+        profileAvatar.textContent = (currentUser.name.trim()[0] || 'B').toUpperCase();
+        profileBtn.title = `Edit profile for ${currentUser.name}`;
+      } else {
+        sidebarUserName.textContent = 'Sign in';
+        sidebarUserEmail.textContent = 'BearX account';
+        profileAvatar.textContent = 'B';
+        profileBtn.title = 'Sign in to BearX';
+      }
+      updateSettingsAccount();
+    }
+
+    function activityLabel(value) {
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return '';
+      const today = new Date();
+      if (date.toDateString() === today.toDateString()) {
+        return date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+      }
+      return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    }
+
+    function makeHistoryButton(title, subtitle, onOpen) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'min-w-0 flex-1 px-2.5 py-2 rounded-lg text-left hover:bg-white/[0.05] transition-colors';
+      const titleEl = document.createElement('span');
+      titleEl.className = 'sidebar-history-title block text-[11px] text-gray-300';
+      titleEl.textContent = title;
+      const subtitleEl = document.createElement('span');
+      subtitleEl.className = 'block mt-0.5 text-[9px] text-[#74788a]';
+      subtitleEl.textContent = subtitle;
+      button.append(titleEl, subtitleEl);
+      button.addEventListener('click', onOpen);
+      return button;
+    }
+
+    async function loadConversations() {
+      const result = await apiRequest('/conversations');
+      recentChatsEl.replaceChildren();
+      if (!result.conversations.length) {
+        const empty = document.createElement('p');
+        empty.className = 'px-2 py-2 text-[10px] text-[#74788a]';
+        empty.textContent = 'Your conversations will appear here.';
+        recentChatsEl.append(empty);
+        return [];
+      }
+      result.conversations.forEach((conversation) => {
+        const row = document.createElement('div');
+        row.className = 'sidebar-history-item group flex items-center gap-0.5 rounded-lg';
+        if (conversation.id === conversationId) row.classList.add('bg-white/[0.045]');
+        row.append(makeHistoryButton(
+          conversation.title,
+          activityLabel(conversation.updated_at),
+          () => loadConversation(conversation.id)
+        ));
+        const actions = document.createElement('div');
+        actions.className = 'history-actions flex items-center pr-1';
+        const renameButton = document.createElement('button');
+        renameButton.type = 'button';
+        renameButton.className = 'px-1.5 py-1 text-[10px] text-[#85899b] hover:text-white';
+        renameButton.textContent = 'Rename';
+        renameButton.setAttribute('aria-label', `Rename chat ${conversation.title}`);
+        renameButton.addEventListener('click', async () => {
+          const title = window.prompt('Rename this conversation', conversation.title);
+          if (!title || !title.trim()) return;
+          try {
+            await apiRequest(`/conversations/${encodeURIComponent(conversation.id)}`, {
+              method: 'PATCH',
+              body: { title: title.trim() }
+            });
+            await loadConversations();
+          } catch (error) {
+            showToast(error.message || 'Conversation could not be renamed.');
+          }
+        });
+        const deleteButton = document.createElement('button');
+        deleteButton.type = 'button';
+        deleteButton.className = 'px-1.5 py-1 text-[10px] text-[#85899b] hover:text-red-200';
+        deleteButton.textContent = '×';
+        deleteButton.setAttribute('aria-label', `Delete chat ${conversation.title}`);
+        deleteButton.addEventListener('click', async () => {
+          if (!window.confirm(`Delete “${conversation.title}”? This cannot be undone.`)) return;
+          try {
+            await apiRequest(`/conversations/${encodeURIComponent(conversation.id)}`, { method: 'DELETE' });
+            const wasActive = conversation.id === conversationId;
+            conversationId = wasActive ? null : conversationId;
+            const remaining = await loadConversations();
+            if (wasActive) {
+              if (remaining.length) await loadConversation(remaining[0].id);
+              else await createNewChat(false);
+            }
+          } catch (error) {
+            showToast(error.message || 'Conversation could not be deleted.');
+          }
+        });
+        actions.append(renameButton, deleteButton);
+        row.append(actions);
+        recentChatsEl.append(row);
+      });
+      return result.conversations;
+    }
+
+    async function loadConversation(id) {
+      const result = await apiRequest(`/conversations/${encodeURIComponent(id)}`);
+      conversationId = result.conversation.id;
+      clearTranscript();
+      lastPrompt = '';
+      lastPromptRequestId = null;
+      result.messages.forEach((message) => {
+        if (message.role === 'user') {
+          appendUserMessage(message.content, message.created_at, false);
+          lastPrompt = message.content;
+        } else {
+          appendAssistantMessage(message.content, message.created_at, false);
+        }
+      });
+      const hasMessages = result.messages.length > 0;
+      workspaceHasMessages = hasMessages;
+      switchWorkspacePage('Intelligence');
+      hideChatError();
+      if (hasMessages) scrollTranscript();
+      await loadConversations();
+      closeMobileMenu();
+    }
+
+    async function createNewChat(showNotice = true) {
+      if (!currentUser) {
+        openAuthModal();
+        return null;
+      }
+      if (isSending) return null;
+      const result = await apiRequest('/conversations', { method: 'POST' });
+      conversationId = result.conversation.id;
+      workspaceHasMessages = false;
+      clearTranscript();
+      switchWorkspacePage('Intelligence');
+      promptInput.value = '';
+      hideChatError();
+      lastPrompt = '';
+      lastPromptRequestId = null;
+      modePills.forEach((pill) => pill.classList.remove('border-white/25', 'bg-white/[0.09]', 'text-white'));
+      await loadConversations();
+      closeMobileMenu();
+      if (showNotice) showToast('New chat started. Your previous conversations are saved.');
+      return conversationId;
+    }
+
+    async function initializeUserWorkspace() {
+      updateSidebarUser();
+      switchWorkspacePage('Intelligence');
+      const conversations = await loadConversations();
+      if (conversations.length) {
+        await loadConversation(conversations[0].id);
+      } else {
+        await createNewChat(false);
+      }
+    }
+
+    authSwitchBtn.addEventListener('click', () => {
+      setAuthMode(authMode === 'login' ? 'register' : 'login');
+    });
+
+    passwordToggle.addEventListener('click', () => {
+      const visible = authPasswordInput.type === 'text';
+      authPasswordInput.type = visible ? 'password' : 'text';
+      passwordToggle.textContent = visible ? 'Show' : 'Hide';
+    });
+
+    authForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      authErrorMessage.classList.add('hidden');
+      authSubmitBtn.disabled = true;
+      authSubmitBtn.textContent = authMode === 'register' ? 'Creating account…' : 'Signing in…';
+      try {
+        const body = {
+          email: authEmailInput.value.trim(),
+          password: authPasswordInput.value
+        };
+        if (authMode === 'register') body.name = authNameInput.value.trim();
+        const result = await apiRequest(`/auth/${authMode === 'register' ? 'register' : 'login'}`, {
+          method: 'POST',
+          body
+        });
+        currentUser = result.user;
+        hideModal(authModal);
+        authForm.reset();
+        await initializeUserWorkspace();
+        showToast(authMode === 'register' ? 'Your BearX account is ready.' : 'Welcome back.');
+      } catch (error) {
+        setAuthError(error.message || 'Could not complete sign in. Please try again.');
+      } finally {
+        authSubmitBtn.disabled = false;
+        authSubmitBtn.textContent = authMode === 'register' ? 'Create Account' : 'Sign In';
+      }
+    });
+
+    profileBtn.addEventListener('click', () => {
+      if (!currentUser) {
+        openAuthModal();
+        return;
+      }
+      profileNameInput.value = currentUser.name;
+      profileEmailInput.value = currentUser.email;
+      profileErrorMessage.classList.add('hidden');
+      showModal(profileModal);
+    });
+
+    document.getElementById('profileCloseBtn').addEventListener('click', () => hideModal(profileModal));
+    profileModal.addEventListener('click', (event) => {
+      if (event.target === profileModal) hideModal(profileModal);
+    });
+
+    profileForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      profileErrorMessage.classList.add('hidden');
+      try {
+        const result = await apiRequest('/auth/me', {
+          method: 'PATCH',
+          body: {
+            name: profileNameInput.value.trim(),
+            email: profileEmailInput.value.trim()
+          }
+        });
+        currentUser = result.user;
+        updateSidebarUser();
+        hideModal(profileModal);
+        showToast('Profile updated.');
+      } catch (error) {
+        profileErrorMessage.textContent = error.message || 'Profile could not be updated.';
+        profileErrorMessage.classList.remove('hidden');
+      }
+    });
+
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+      try {
+        await apiRequest('/auth/logout', { method: 'POST' });
+        currentUser = null;
+        conversationId = null;
+        clearTranscript();
+        recentChatsEl.replaceChildren();
+        hideModal(profileModal);
+        updateSidebarUser();
+        openAuthModal();
+        showToast('You have been signed out. Your saved work is kept in your account.');
+      } catch (error) {
+        profileErrorMessage.textContent = error.message || 'Could not sign out. Please try again.';
+        profileErrorMessage.classList.remove('hidden');
+      }
+    });
+
+    [authModal].forEach((modal) => {
+      modal.addEventListener('click', (event) => {
+        if (event.target === modal && currentUser) hideModal(modal);
+      });
+    });
+
+    newChatBtn.addEventListener('click', () => createNewChat().catch((error) => showToast(error.message)));
+
+    async function loadCurrentSession() {
+      try {
+        const result = await apiRequest('/auth/me');
+        currentUser = result.user;
+        hideModal(authModal);
+        await initializeUserWorkspace();
+      } catch (error) {
+        currentUser = null;
+        updateSidebarUser();
+        openAuthModal();
+        if (error.status !== 401) setAuthError(error.message || 'Could not connect to BearX. Check that the backend is running.');
+      }
+    }
+
+    updateSidebarUser();
+    loadCurrentSession();
+  </script>
+</body>
+</html>
