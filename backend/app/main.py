@@ -8,6 +8,8 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.api.auth_routes import router as auth_router
 from app.api.routes import router
 from app.config import get_cors_origins
+from app.middleware.pdf_upload_limit import PdfUploadSizeLimitMiddleware
+from app.services.pdf_reader import MAX_PDF_UPLOAD_BYTES
 
 
 app = FastAPI(
@@ -17,6 +19,11 @@ app = FastAPI(
 )
 
 logger = logging.getLogger(__name__)
+
+app.add_middleware(
+    PdfUploadSizeLimitMiddleware,
+    max_body_bytes=MAX_PDF_UPLOAD_BYTES + 128 * 1024,
+)
 
 
 @app.exception_handler(SQLAlchemyError)

@@ -1,6 +1,7 @@
 from langchain_core.messages import AIMessage, HumanMessage
 
 from app.agent.graph import agent_graph, checkpointer
+from app.agent.prompts import SYSTEM_PROMPT
 from app.config import ConfigurationError
 
 
@@ -12,6 +13,7 @@ def run_conversation(
     conversation_id: str,
     message: str,
     history: list[dict] | None = None,
+    system_prompt: str | None = None,
 ) -> str:
     """Run a user message through the compiled LangGraph workflow."""
     try:
@@ -32,7 +34,10 @@ def run_conversation(
         ):
             messages.append(HumanMessage(content=message))
         result = agent_graph.invoke(
-            {"messages": messages},
+            {
+                "messages": messages,
+                "system_prompt": system_prompt or SYSTEM_PROMPT,
+            },
             config=config,
         )
     except ConfigurationError:

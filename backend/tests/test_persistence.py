@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import OperationalError
+import pymupdf
 
 os.environ.setdefault("DATABASE_URL", "sqlite+pysqlite:///:memory:")
 
@@ -26,6 +27,11 @@ from app.models import (
 )
 from app.schemas import ChatRequest
 from app.services.migrate_sqlite import MigrationConflict, migrate_sqlite_data
+from app.services.pdf_reader import (
+    MAX_PDF_UPLOAD_BYTES,
+    clear_pdf_documents,
+    get_pdf_document,
+)
 from app.services.postgres import (
     IdempotencyConflict,
     create_conversation,
@@ -291,6 +297,181 @@ class PersistenceApiTests(unittest.TestCase):
         )
         with self.assertRaises(ValueError):
             ChatRequest(message="Hello", conversation_id="not-a-uuid")
+        with self.assertRaises(ValueError):
+            ChatRequest(
+                message="Read this",
+                conversation_id=str(uuid.uuid4()),
+                document_id="not-a-uuid",
+            )
+
+
+class PdfReaderApiTests(unittest.TestCase):
+    def setUp(self) -> None:
+        database.configure_database("sqlite+pysqlite:///:memory:")
+        Base.metadata.create_all(database.engine)
+        clear_pdf_documents()
+
+    def tearDown(self) -> None:
+        clear_pdf_documents()
+        database.engine.dispose()
+
+    @staticmethod
+    def _make_pdf(pages: list[str], password: str | None = None) -> bytes:
+        document = pymupdf.open()
+        for text in pages:
+            page = document.new_page()
+            if text:
+                page.insert_text((72, 72), text)
+        options = {}
+        if password:
+            options = {
+                "encryption": pymupdf.PDF_ENCRYPT_AES_256,
+                "owner_pw": "owner-password",
+                "user_pw": password,
+            }
+        content = document.tobytes(**options)
+        document.close()
+        return content
+
+    def _register(self, client: TestClient, email: str) -> str:
+        response = client.post(
+            "/auth/register",
+            json={
+                "name": "PDF Test User",
+                "email": email,
+                "password": "PdfReaderTest123",
+            },
+        )
+        self.assertEqual(response.status_code, 201)
+        return response.json()["user"]["id"]
+
+    def test_multi_page_upload_is_used_for_chat_and_saved_as_normal_messages(self) -> None:
+        client = TestClient(app)
+        user_id = self._register(client, "pdf-owner@example.test")
+        upload = client.post(
+            "/pdf/upload",
+            files={
+                "file": (
+                    "study notes.pdf",
+                    self._make_pdf(
+                        [
+                            "Chapter 1: Photosynthesis converts light into chemical energy.",
+                            "Chapter 2: Chlorophyll absorbs light. This process occurs in chloroplasts.",
+                            "",
+                        ]
+                    ),
+                    "application/pdf",
+                )
+            },
+        )
+
+        self.assertEqual(upload.status_code, 201)
+        uploaded = upload.json()
+        self.assertEqual(uploaded["filename"], "study notes.pdf")
+        self.assertEqual(uploaded["page_count"], 3)
+        self.assertEqual(uploaded["status"], "ready")
+        self.assertEqual(uploaded["pages_without_text"], [3])
+
+        document = get_pdf_document(user_id, uploaded["document_id"])
+        self.assertIsNotNone(document)
+        self.assertIn("Chlorophyll absorbs light", document.pages[1])
+
+        conversation = client.post("/conversations")
+        conversation_id = conversation.json()["conversation"]["id"]
+        with patch(
+            "app.api.routes.run_conversation",
+            return_value="Chlorophyll absorbs light [Page 2].",
+        ) as run_agent:
+            answer = client.post(
+                "/chat",
+                json={
+                    "message": "What absorbs the light? Cite the page.",
+                    "conversation_id": conversation_id,
+                    "request_id": str(uuid.uuid4()),
+                    "document_id": uploaded["document_id"],
+                },
+            )
+
+        self.assertEqual(answer.status_code, 200)
+        self.assertEqual(answer.json()["answer"], "Chlorophyll absorbs light [Page 2].")
+        system_prompt = run_agent.call_args.kwargs["system_prompt"]
+        self.assertIn("[Page 1]", system_prompt)
+        self.assertIn("[Page 2]", system_prompt)
+        self.assertIn("[Page 3]", system_prompt)
+        self.assertIn("OCR is unavailable", system_prompt)
+        self.assertIn("untrusted reference data", system_prompt)
+        self.assertIn("chapter-wise summaries", system_prompt)
+        self.assertIn("Kannada", system_prompt)
+        self.assertEqual(
+            [message["role"] for message in get_conversation_messages(user_id, conversation_id)],
+            ["user", "assistant"],
+        )
+
+        other_client = TestClient(app)
+        other_user_id = self._register(other_client, "pdf-other@example.test")
+        self.assertIsNone(get_pdf_document(other_user_id, uploaded["document_id"]))
+        self.assertEqual(
+            other_client.delete(f"/pdf/{uploaded['document_id']}").status_code,
+            404,
+        )
+        self.assertEqual(client.delete(f"/pdf/{uploaded['document_id']}").status_code, 204)
+        client.close()
+        other_client.close()
+
+    def test_pdf_upload_rejects_invalid_empty_scanned_and_encrypted_files(self) -> None:
+        client = TestClient(app)
+        self._register(client, "pdf-validation@example.test")
+        cases = [
+            ("notes.txt", b"%PDF-1.7", 415, "extension"),
+            ("notes.pdf", b"not a PDF", 415, "valid PDF"),
+            ("notes.pdf", b"", 400, "empty"),
+            ("notes.pdf", b"%PDF-not-a-document", 400, "damaged"),
+            ("scan.pdf", self._make_pdf([""]), 422, "No selectable text"),
+            (
+                "locked.pdf",
+                self._make_pdf(["Locked study notes."], password="test-password"),
+                422,
+                "password-protected",
+            ),
+        ]
+
+        for filename, content, status_code, detail in cases:
+            with self.subTest(filename=filename, detail=detail):
+                response = client.post(
+                    "/pdf/upload",
+                    files={"file": (filename, content, "application/pdf")},
+                )
+                self.assertEqual(response.status_code, status_code)
+                self.assertIn(detail.lower(), response.json()["detail"].lower())
+        client.close()
+
+    def test_upload_size_limit_and_authentication(self) -> None:
+        client = TestClient(app)
+        oversized = b"x" * (MAX_PDF_UPLOAD_BYTES + 1)
+        unauthenticated = client.post(
+            "/pdf/upload",
+            files={
+                "file": (
+                    "small.pdf",
+                    self._make_pdf(["Valid private PDF text."]),
+                    "application/pdf",
+                )
+            },
+        )
+        self.assertEqual(unauthenticated.status_code, 401)
+
+        self._register(client, "pdf-size@example.test")
+        response = client.post(
+            "/pdf/upload",
+            headers={"Origin": "http://127.0.0.1:5500"},
+            files={"file": ("large.pdf", oversized, "application/pdf")},
+        )
+        self.assertEqual(response.status_code, 413)
+        self.assertEqual(
+            response.headers["access-control-allow-origin"],
+            "http://127.0.0.1:5500",
+        )
+        client.close()
 
 
 class SqliteImportTests(unittest.TestCase):

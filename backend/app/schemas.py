@@ -8,6 +8,7 @@ class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=10000)
     conversation_id: str = Field(..., min_length=1, max_length=128)
     request_id: str | None = Field(default=None, min_length=1, max_length=128)
+    document_id: str | None = Field(default=None, min_length=1, max_length=128)
 
     @field_validator("message")
     @classmethod
@@ -37,6 +38,16 @@ class ChatRequest(BaseModel):
         if not value or any(character.isspace() for character in value):
             raise ValueError("request_id cannot be empty or contain whitespace.")
         return value
+
+    @field_validator("document_id")
+    @classmethod
+    def validate_document_id(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        try:
+            return str(uuid.UUID(value.strip()))
+        except ValueError as exc:
+            raise ValueError("document_id must be a valid UUID.") from exc
 
 
 class ChatResponse(BaseModel):

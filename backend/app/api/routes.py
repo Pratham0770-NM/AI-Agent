@@ -2,7 +2,7 @@ import logging
 import uuid
 from typing import NoReturn
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile, status
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.agent.graph import agent_graph
@@ -19,6 +19,16 @@ from app.services.conversation import (
     ConversationError,
     reset_conversation,
     run_conversation,
+)
+from app.services.pdf_reader import (
+    MAX_PDF_UPLOAD_BYTES,
+    PDF_DOCUMENT_TTL_SECONDS,
+    PdfReaderError,
+    build_pdf_system_prompt,
+    delete_pdf_document,
+    extract_pdf_pages,
+    get_pdf_document,
+    store_pdf_document,
 )
 from app.services.postgres import (
     IdempotencyConflict,
@@ -109,7 +119,25 @@ def chat(
             detail="Conversation not found.",
         )
 
+    pdf_document = None
+    system_prompt = None
+    if request.document_id:
+        pdf_document = get_pdf_document(user["id"], request.document_id)
+        if pdf_document is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Uploaded PDF not found or expired. Upload it again to continue.",
+            )
+        system_prompt = build_pdf_system_prompt(pdf_document)
+
     request_id = request.request_id or str(uuid.uuid4())
+    if request.document_id:
+        request_id = str(
+            uuid.uuid5(
+                uuid.NAMESPACE_URL,
+                f"bearx-pdf:{user['id']}:{request.conversation_id}:{request_id}:{request.document_id}",
+            )
+        )
     try:
         cached_answer = get_completed_response(
             user["id"], request.conversation_id, request_id, request.message
@@ -160,7 +188,12 @@ def chat(
         )
 
     try:
-        answer = run_conversation(request.conversation_id, request.message, history)
+        answer = run_conversation(
+            request.conversation_id,
+            request.message,
+            history,
+            system_prompt=system_prompt,
+        )
         answer = save_assistant_message(
             user["id"],
             request.conversation_id,
@@ -191,6 +224,51 @@ def chat(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Conversation not found.",
         ) from exc
+
+
+@router.post("/pdf/upload", status_code=status.HTTP_201_CREATED)
+def upload_pdf(
+    file: UploadFile = File(...),
+    user: dict = Depends(require_current_user),
+) -> dict:
+    try:
+        content = file.file.read(MAX_PDF_UPLOAD_BYTES + 1)
+    except OSError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="The uploaded PDF could not be read.",
+        ) from exc
+    finally:
+        file.file.close()
+
+    try:
+        filename, pages = extract_pdf_pages(content, file.filename or "")
+    except PdfReaderError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
+    document = store_pdf_document(user["id"], filename, pages)
+    return {
+        "document_id": document.document_id,
+        "filename": document.filename,
+        "page_count": document.page_count,
+        "text_char_count": document.text_char_count,
+        "pages_without_text": list(document.pages_without_text),
+        "status": "ready",
+        "expires_in_seconds": PDF_DOCUMENT_TTL_SECONDS,
+    }
+
+
+@router.delete("/pdf/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_pdf(
+    document_id: uuid.UUID,
+    user: dict = Depends(require_current_user),
+) -> Response:
+    if not delete_pdf_document(user["id"], str(document_id)):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Uploaded PDF not found or expired.",
+        )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("/reset")
