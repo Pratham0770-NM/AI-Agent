@@ -8,6 +8,7 @@ from typing import Any
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
+from app.config import MAX_CONVERSATION_CONTEXT_MESSAGES
 from app.database import session_scope
 from app.models import Conversation, LoginHistory, Message, User, UserActivity
 from app.services.security import SESSION_DAYS
@@ -352,20 +353,20 @@ def _request_activity(
     conversation_id: str,
     request_id: str,
 ) -> UserActivity | None:
-    activities = session.scalars(
+    return session.scalar(
         select(UserActivity).where(
             UserActivity.user_id == user_id,
             UserActivity.activity_type == "chat_request",
-        )
-    ).all()
-    for activity in activities:
-        details = _parse_details(activity.details)
-        if (
-            details.get("conversation_id") == conversation_id
-            and details.get("request_id") == request_id
-        ):
-            return activity
-    return None
+            UserActivity.details.contains(
+                f'"conversation_id":{json.dumps(conversation_id)}',
+                autoescape=True,
+            ),
+            UserActivity.details.contains(
+                f'"request_id":{json.dumps(request_id)}',
+                autoescape=True,
+            ),
+        ).limit(1)
+    )
 
 
 def get_conversation_messages(user_id: str, conversation_id: str) -> list[dict] | None:
@@ -395,44 +396,53 @@ def get_conversation_messages(user_id: str, conversation_id: str) -> list[dict] 
 
 def get_conversation_context(user_id: str, conversation_id: str) -> list[dict] | None:
     with session_scope() as session:
-        owned = session.scalar(
-            select(Conversation.id).where(
+        rows = session.execute(
+            select(
+                Conversation.id,
+                Message.id.label("message_id"),
+                Message.role,
+                Message.content,
+            )
+            .select_from(Conversation)
+            .outerjoin(Message, Message.conversation_id == Conversation.id)
+            .where(
                 Conversation.id == conversation_id,
                 Conversation.user_id == user_id,
             )
-        )
-        if owned is None:
-            return None
-        messages = session.scalars(
-            select(Message)
-            .where(
-                Message.conversation_id == conversation_id,
-            )
-            .order_by(Message.created_at, Message.id)
+            .order_by(Message.created_at.desc(), Message.id.desc())
+            .limit(MAX_CONVERSATION_CONTEXT_MESSAGES)
         ).all()
-        failed_message_ids: set[str] = set()
-        activities = session.scalars(
-            select(UserActivity).where(
+        if not rows:
+            return None
+        messages = [
+            {"id": row.message_id, "role": row.role, "content": row.content}
+            for row in reversed(rows)
+            if (
+                row.message_id is not None
+                and row.role in {"user", "assistant"}
+                and row.content is not None
+            )
+        ]
+        failed_details = session.scalars(
+            select(UserActivity.details).where(
                 UserActivity.user_id == user_id,
                 UserActivity.activity_type == "chat_request",
+                UserActivity.details.contains(
+                    f'"conversation_id":{json.dumps(conversation_id)}',
+                    autoescape=True,
+                ),
+                UserActivity.details.contains('"status":"failed"', autoescape=True),
             )
         ).all()
-        for activity in activities:
-            details = _parse_details(activity.details)
-            if (
-                details.get("conversation_id") == conversation_id
-                and details.get("status") == "failed"
-                and details.get("user_message_id")
-            ):
+        failed_message_ids: set[str] = set()
+        for activity_details in failed_details:
+            details = _parse_details(activity_details)
+            if details.get("user_message_id"):
                 failed_message_ids.add(details["user_message_id"])
         return [
-            {"role": message.role, "content": message.content}
+            {"role": message["role"], "content": message["content"]}
             for message in messages
-            if (
-                message.id not in failed_message_ids
-                and message.role in {"user", "assistant"}
-                and message.content is not None
-            )
+            if message["id"] not in failed_message_ids
         ]
 
 

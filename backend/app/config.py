@@ -6,6 +6,8 @@ from dotenv import load_dotenv
 
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
+MAX_CONVERSATION_CONTEXT_MESSAGES = 40
+MAX_CONVERSATION_CONTEXT_CHARS = 32_000
 load_dotenv(dotenv_path=BACKEND_DIR / ".env")
 
 

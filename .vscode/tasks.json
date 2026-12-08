@@ -15,20 +15,11 @@
             "options": {
                 "cwd": "${workspaceFolder}"
             },
-            "isBackground": true,
             "runOptions": {
-                "instanceLimit": 1
+                "instanceLimit": 1,
+                "runOn": "folderOpen"
             },
-            "problemMatcher": {
-                "owner": "bearx-frontend",
-                "pattern": {
-                    "regexp": "^$"
-                },
-                "background": {
-                    "activeOnStart": true,
-                    "endsPattern": "^(Serving HTTP on .*port 5500.*|Frontend already available at http://127\\.0\\.0\\.1:5500)$"
-                }
-            },
+            "problemMatcher": [],
             "presentation": {
                 "reveal": "silent",
                 "panel": "dedicated",
@@ -49,20 +40,11 @@
             "options": {
                 "cwd": "${workspaceFolder}\\backend"
             },
-            "isBackground": true,
             "runOptions": {
-                "instanceLimit": 1
+                "instanceLimit": 1,
+                "runOn": "folderOpen"
             },
-            "problemMatcher": {
-                "owner": "bearx-backend",
-                "pattern": {
-                    "regexp": "^$"
-                },
-                "background": {
-                    "activeOnStart": true,
-                    "endsPattern": "^(Application startup complete\\.|Backend already available at http://127\\.0\\.0\\.1:8001)$"
-                }
-            },
+            "problemMatcher": [],
             "presentation": {
                 "reveal": "silent",
                 "panel": "dedicated",

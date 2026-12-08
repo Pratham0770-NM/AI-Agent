@@ -4,12 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>BearX — Personal AI Assistant</title>
-  <meta name="theme-color" content="#08080c" />
+  <meta name="theme-color" content="#090a0d" />
   <meta name="description" content="Your Personal AI Assistant." />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="BearX" />
   <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./assets/branding/favicon.svg" />
   <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/bearx-192.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="./assets/icons/bearx-512.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png" />
@@ -448,6 +449,170 @@
       30% { transform: translateY(-4px); opacity: 1; }
     }
 
+    :root {
+      --bearx-gold: #c9a45b;
+      --bearx-gold-bright: #e4c577;
+      --bearx-gold-soft: rgba(201, 164, 91, 0.14);
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+    }
+
+    body.min-h-screen {
+      height: var(--bearx-viewport-height, 100dvh);
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    #sidebar {
+      height: var(--bearx-viewport-height, 100dvh);
+    }
+
+    #workspaceShell {
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    #workspaceMain,
+    #workspaceCenter {
+      min-height: 0;
+    }
+
+    #workspaceCenter {
+      flex: 1 1 0%;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+    }
+
+    #chatResponseSection:not(.hidden) {
+      display: flex;
+      flex: 1 1 0%;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+      border-color: rgba(201, 164, 91, 0.16);
+      background:
+        radial-gradient(ellipse at 50% 0%, rgba(201, 164, 91, 0.055), transparent 58%),
+        rgba(17, 17, 24, 0.96);
+    }
+
+    .chat-transcript {
+      flex: 1 1 0%;
+      min-height: 0;
+      max-height: none;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+    }
+
+    #newChatBtn {
+      border-color: rgba(201, 164, 91, 0.22);
+      background: linear-gradient(135deg, rgba(201, 164, 91, 0.11), rgba(255, 255, 255, 0.035));
+    }
+
+    #newChatBtn:hover {
+      border-color: rgba(228, 197, 119, 0.42);
+      background: linear-gradient(135deg, rgba(201, 164, 91, 0.18), rgba(255, 255, 255, 0.055));
+    }
+
+    #newChatBtn svg,
+    #attachBtn svg {
+      color: var(--bearx-gold-bright);
+    }
+
+    .nav-pill-active {
+      background: linear-gradient(100deg, rgba(201, 164, 91, 0.13), rgba(28, 27, 24, 0.96));
+      border-color: rgba(201, 164, 91, 0.25);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 8px 24px rgba(0, 0, 0, 0.24);
+    }
+
+    .prompt-box:focus-within {
+      border-color: rgba(228, 197, 119, 0.48);
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55), 0 0 24px rgba(201, 164, 91, 0.12);
+    }
+
+    #submitPromptBtn {
+      background: linear-gradient(135deg, var(--bearx-gold-bright), #a77a31);
+      color: #17130b;
+      box-shadow: 0 0 18px rgba(201, 164, 91, 0.25);
+    }
+
+    #submitPromptBtn:hover {
+      filter: brightness(1.08);
+    }
+
+    #authSubmitBtn,
+    #profileForm button[type="submit"],
+    #installAppBtn {
+      border: 1px solid rgba(228, 197, 119, 0.3);
+      background: linear-gradient(135deg, #e4c577, #a77a31);
+      color: #17130b;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.22);
+    }
+
+    #authModal > div,
+    #profileModal > div {
+      border-color: rgba(201, 164, 91, 0.2);
+      background:
+        radial-gradient(ellipse at 50% 0%, rgba(201, 164, 91, 0.06), transparent 58%),
+        #111119;
+    }
+
+    #authForm input:focus,
+    #profileForm input:focus {
+      border-color: rgba(228, 197, 119, 0.55);
+      box-shadow: 0 0 0 3px rgba(201, 164, 91, 0.1);
+    }
+
+    .mode-pill:hover {
+      border-color: rgba(201, 164, 91, 0.28);
+      color: var(--bearx-gold-bright);
+    }
+
+    .chat-message.ml-auto {
+      border-color: rgba(201, 164, 91, 0.22);
+      background: rgba(201, 164, 91, 0.12);
+    }
+
+    .chat-message.mr-auto {
+      border-color: rgba(255, 255, 255, 0.085);
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.045), rgba(201, 164, 91, 0.025));
+    }
+
+    .typing-dot {
+      background-color: var(--bearx-gold-bright);
+    }
+
+    .orb-ambient-halo {
+      background: radial-gradient(circle at 50% 48%, rgba(228, 197, 119, 0.2), rgba(201, 164, 91, 0.11) 38%, transparent 74%);
+    }
+
+    .orb-sphere {
+      box-shadow:
+        inset 0 2px 10px rgba(255, 255, 255, 0.45),
+        inset 0 -10px 24px rgba(201, 164, 91, 0.24),
+        inset 10px 0 22px rgba(228, 197, 119, 0.16),
+        inset -10px 0 22px rgba(117, 91, 45, 0.24),
+        0 0 36px rgba(201, 164, 91, 0.17),
+        0 14px 34px rgba(0, 0, 0, 0.75);
+    }
+
+    button:focus-visible,
+    textarea:focus-visible,
+    input:focus-visible {
+      outline: 2px solid rgba(228, 197, 119, 0.75);
+      outline-offset: 2px;
+    }
+
+    @media (min-width: 1024px) {
+      #workspaceShell {
+        height: 100%;
+      }
+    }
+
     html[data-theme="light"] { color-scheme: light; }
     html[data-theme="light"],
     html[data-theme="light"] body {
@@ -569,7 +734,28 @@
     }
 
     @media (max-width: 640px) {
-      .chat-transcript { max-height: 38vh; }
+      #workspaceShell {
+        flex: 1 1 0%;
+        height: auto;
+      }
+      #heroSection {
+        margin-bottom: 1.5rem;
+      }
+      .orb-stage {
+        width: 128px;
+        height: 128px;
+      }
+      .orb-sphere {
+        width: 122px;
+        height: 122px;
+      }
+      #chatResponseSection:not(.hidden) {
+        padding: 0.75rem;
+      }
+      #promptForm {
+        min-height: 132px;
+        padding: 0.75rem;
+      }
       #mobileTopHeader {
         padding-left: calc(1rem + env(safe-area-inset-left, 0px));
         padding-right: calc(1rem + env(safe-area-inset-right, 0px));
@@ -594,6 +780,18 @@
       }
       #promptArea { width: 100%; }
     }
+
+    @media (prefers-reduced-motion: reduce) {
+      .orb-stage,
+      .typing-dot,
+      .chat-message {
+        animation: none !important;
+      }
+      *, *::before, *::after {
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
   </style>
 </head>
 <body class="min-h-screen w-full bg-[#08080c] text-white flex flex-col lg:flex-row selection:bg-violet-500/30 selection:text-white">
@@ -601,20 +799,7 @@
   <!-- Mobile Top Header (visible only below lg) -->
   <header id="mobileTopHeader" class="lg:hidden flex items-center justify-between px-4 py-3 border-b border-white/[0.06] bg-[#08080c] sticky top-0 z-40">
     <div class="flex items-center gap-2.5">
-      <!-- Iridescent Bear SVG Logo -->
-      <svg class="w-7 h-7 shrink-0" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <linearGradient id="bearGradMobile" x1="2" y1="6" x2="34" y2="30" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stop-color="#38BDF8" />
-            <stop offset="45%" stop-color="#A855F7" />
-            <stop offset="80%" stop-color="#F97316" />
-            <stop offset="100%" stop-color="#FACC15" />
-          </linearGradient>
-        </defs>
-        <path d="M6.5 23.5L4.5 26.5H8.5L10.5 23H14.5L14 26.5H17.5L18.5 22.5H23L22.5 26.5H26L27.5 22L31 19.5L32.5 16.5L30 14.5L29 12.5C29 11.5 27.8 11 27 11.8L25.5 12.5C22.5 11.2 17.5 11 13.5 12.2C9.8 13.3 7 15.5 5.8 18.8L4.5 22.5L6.5 23.5Z" fill="url(#bearGradMobile)" />
-        <path d="M13.5 12.2C17.5 11 22.5 11.2 25.5 12.5L21.5 16.5L15 15.5L13.5 12.2Z" fill="white" fill-opacity="0.25" />
-      </svg>
-      <span class="font-semibold text-[17px] tracking-tight text-white">BearX</span>
+      <img src="./assets/branding/bearx-logo.svg" data-brand-logo data-dark-src="./assets/branding/bearx-logo.svg" data-light-src="./assets/branding/bearx-logo-light.svg" alt="BearX" class="h-7 w-[118px] object-contain" />
     </div>
     <button id="mobileMenuBtn" aria-label="Toggle Menu" class="p-2 rounded-xl bg-white/[0.04] border border-white/[0.08] text-gray-300 hover:text-white">
       <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -634,25 +819,7 @@
       <!-- Brand Header -->
       <div class="flex items-center justify-between px-1.5 mb-8">
         <a href="#" onclick="resetWorkspace(event)" class="flex items-center gap-2.5 group">
-          <!-- Glowing Iridescent Bear Logo SVG -->
-          <div class="relative flex items-center justify-center w-8 h-8">
-            <div class="absolute inset-0 bg-gradient-to-tr from-cyan-400/30 via-purple-500/30 to-orange-400/30 blur-md rounded-full"></div>
-            <svg class="relative w-7 h-7" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <defs>
-                <linearGradient id="bearLogoGrad" x1="3" y1="8" x2="33" y2="28" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stop-color="#38BDF8" />
-                  <stop offset="48%" stop-color="#8B5CF6" />
-                  <stop offset="78%" stop-color="#F97316" />
-                  <stop offset="100%" stop-color="#FDE047" />
-                </linearGradient>
-              </defs>
-              <!-- Stylized Geometric Bear Silhouette -->
-              <path d="M6.8 23.2L5 26.5H8.6L10.4 23H14.4L13.9 26.5H17.3L18.4 22.6H22.8L22.3 26.5H25.8L27.2 22.1L30.8 19.6L32.4 16.6L30.1 14.6L29.1 12.6C29 11.6 27.9 11.1 27.1 11.8L25.6 12.6C22.4 11.3 17.5 11.1 13.5 12.3C9.8 13.4 7.1 15.6 5.9 18.8L4.6 22.3L6.8 23.2Z" fill="url(#bearLogoGrad)" />
-              <path d="M13.5 12.3C17.5 11.1 22.4 11.3 25.6 12.6L21.4 16.4L15.2 15.5L13.5 12.3Z" fill="white" fill-opacity="0.28" />
-              <path d="M9.5 15.2L15.2 15.5L13.2 19.8L7.4 18.6L9.5 15.2Z" fill="#38BDF8" fill-opacity="0.35" />
-            </svg>
-          </div>
-          <span class="brand-name font-semibold text-[18px] tracking-[-0.02em] text-white">BearX</span>
+          <img src="./assets/branding/bearx-logo.svg" data-brand-logo data-dark-src="./assets/branding/bearx-logo.svg" data-light-src="./assets/branding/bearx-logo-light.svg" alt="BearX" class="h-8 w-[128px] object-contain" />
         </a>
 
         <!-- Sidebar Collapse Toggle Icon -->
@@ -735,10 +902,10 @@
   </aside>
 
   <!-- RIGHT CONTENT AREA (Main Workspace + Footer) -->
-  <div class="flex-1 flex flex-col min-h-[calc(100vh-57px)] lg:min-h-screen px-3 pt-3 pb-2.5 lg:pr-4 lg:pt-3.5 lg:pb-3">
+  <div id="workspaceShell" class="flex-1 flex flex-col min-h-[calc(100vh-57px)] lg:min-h-screen px-3 pt-3 pb-2.5 lg:pr-4 lg:pt-3.5 lg:pb-3">
 
     <!-- MAIN ROUNDED WORKSPACE CONTAINER -->
-    <main class="relative flex-1 w-full rounded-[20px] bg-[#0c0c12] border border-white/[0.06] overflow-hidden flex flex-col justify-between shadow-[0_0_80px_rgba(0,0,0,0.75)]">
+    <main id="workspaceMain" class="relative flex-1 w-full rounded-[20px] bg-[#0c0c12] border border-white/[0.06] overflow-hidden flex flex-col justify-between shadow-[0_0_80px_rgba(0,0,0,0.75)]">
 
       <!-- Subtle Architectural Grid Overlay -->
       <div class="architectural-grid absolute inset-0 pointer-events-none"></div>
@@ -758,17 +925,7 @@
             id="modelDropdownBtn"
             class="flex items-center gap-2.5 px-3.5 py-2 rounded-full bg-[#12121a]/90 hover:bg-[#181822] border border-white/[0.08] text-[13px] font-medium text-gray-200 transition-all shadow-sm"
           >
-            <!-- Mini Colorful Bear Icon -->
-            <svg class="w-4 h-4 shrink-0" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <defs>
-                <linearGradient id="miniBearGrad" x1="3" y1="8" x2="33" y2="28" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stop-color="#38BDF8" />
-                  <stop offset="50%" stop-color="#A855F7" />
-                  <stop offset="100%" stop-color="#FB923C" />
-                </linearGradient>
-              </defs>
-              <path d="M6.8 23.2L5 26.5H8.6L10.4 23H14.4L13.9 26.5H17.3L18.4 22.6H22.8L22.3 26.5H25.8L27.2 22.1L30.8 19.6L32.4 16.6L30.1 14.6L29.1 12.6C29 11.6 27.9 11.1 27.1 11.8L25.6 12.6C22.4 11.3 17.5 11.1 13.5 12.3C9.8 13.4 7.1 15.6 5.9 18.8L4.6 22.3L6.8 23.2Z" fill="url(#miniBearGrad)" />
-            </svg>
+            <img src="./assets/branding/bearx-icon.svg" alt="" class="w-4 h-4 shrink-0" />
             <span id="selectedModelName">BearX</span>
             <svg class="w-3.5 h-3.5 text-[#8e92a4] ml-0.5 transition-transform duration-200" id="modelChevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <polyline points="6 9 12 15 18 9"></polyline>
@@ -863,7 +1020,7 @@
       </div>
 
       <!-- CENTER HERO & INTERACTIVE PROMPT SECTION -->
-      <div class="relative z-10 flex-1 flex flex-col items-center justify-center px-4 sm:px-8 py-6 max-w-4xl w-full mx-auto">
+      <div id="workspaceCenter" class="relative z-10 flex-1 flex flex-col items-center justify-center px-4 sm:px-8 py-6 max-w-4xl w-full mx-auto">
 
         <section id="settingsPage" class="hidden w-full max-w-[720px] rounded-2xl bg-[#111119]/95 border border-white/[0.09] p-5 sm:p-7 shadow-2xl" aria-labelledby="settingsHeading">
           <h1 id="settingsHeading" class="text-xl font-semibold text-white">Settings</h1>
@@ -926,15 +1083,9 @@
             </div>
           </div>
 
-          <!-- Two-tone Headline Typography -->
-          <h1 class="text-[22px] sm:text-[26px] leading-[1.38] tracking-[-0.02em] font-medium">
-            <span class="block">
-              <span class="text-white">Let's get </span><span class="text-[#8e92a4] font-normal">started.</span>
-            </span>
-            <span class="block mt-0.5">
-              <span class="text-white">How Can I assist </span><span class="text-[#8e92a4] font-normal">You Today?</span>
-            </span>
-          </h1>
+          <p class="mb-2 text-[10px] font-semibold uppercase tracking-[0.24em] text-[#c9a45b]">BearX Intelligence</p>
+          <h1 class="text-[22px] sm:text-[26px] leading-[1.38] tracking-[-0.02em] font-medium text-white">How can I help today?</h1>
+          <p class="mt-2 max-w-md text-xs leading-relaxed text-[#8e92a4]">Ask a question, explore an idea, or start with one of the suggestions below.</p>
         </div>
 
         <!-- CHAT RESPONSE CONTAINER (Hidden until user submits a prompt) -->
@@ -1179,7 +1330,7 @@
     <div class="relative w-full max-w-md rounded-2xl border border-white/[0.1] bg-[#111119] p-6 sm:p-7 shadow-2xl">
       <button id="authCloseBtn" type="button" class="absolute right-4 top-4 rounded-lg p-2 text-gray-400 hover:bg-white/[0.06] hover:text-white" aria-label="Close sign in">✕</button>
       <div class="flex items-center gap-3 mb-6">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400/20 via-violet-500/25 to-orange-400/20 border border-white/[0.1] flex items-center justify-center text-violet-200">✦</div>
+        <img src="./assets/branding/bearx-icon.svg" alt="" class="w-10 h-10 shrink-0" />
         <div>
           <h2 id="authHeading" class="text-lg font-semibold text-white">Welcome back</h2>
           <p id="authSubtitle" class="mt-0.5 text-xs text-[#8e92a4]">Sign in to your BearX account</p>
@@ -1755,11 +1906,33 @@
     let isCreatingConversation = false;
     let lastPrompt = '';
     let lastPromptRequestId = null;
+    let incompleteAssistantMessage = null;
     let transcriptScrollFrame = null;
     let workspaceHasMessages = false;
     let activePdf = null;
     let isUploadingPdf = false;
     const MAX_PDF_UPLOAD_BYTES = 10 * 1024 * 1024;
+
+    function syncViewportHeight() {
+      const viewportHeight = window.visualViewport?.height || window.innerHeight;
+      document.documentElement.style.setProperty('--bearx-viewport-height', `${Math.round(viewportHeight)}px`);
+      if (
+        document.activeElement?.id === 'promptInput'
+        && window.matchMedia('(max-width: 1023px)').matches
+      ) {
+        requestAnimationFrame(() => {
+          const workspaceCenter = document.getElementById('workspaceCenter');
+          workspaceCenter.scrollTo({
+            top: workspaceCenter.scrollHeight,
+            behavior: 'auto'
+          });
+        });
+      }
+    }
+
+    syncViewportHeight();
+    window.addEventListener('resize', syncViewportHeight, { passive: true });
+    window.visualViewport?.addEventListener('resize', syncViewportHeight, { passive: true });
 
     function switchWorkspacePage(requestedPage) {
       const page = ['Settings', 'Help & Support'].includes(requestedPage)
@@ -1814,6 +1987,10 @@
       const selectedTheme = theme === 'light' ? 'light' : 'dark';
       document.documentElement.dataset.theme = selectedTheme;
       document.documentElement.classList.toggle('dark', selectedTheme === 'dark');
+      document.querySelectorAll('[data-brand-logo]').forEach((logo) => {
+        const source = selectedTheme === 'light' ? logo.dataset.lightSrc : logo.dataset.darkSrc;
+        if (source && logo.getAttribute('src') !== source) logo.setAttribute('src', source);
+      });
       document.querySelectorAll('[data-theme-choice]').forEach((button) => {
         const selected = button.getAttribute('data-theme-choice') === selectedTheme;
         button.setAttribute('aria-pressed', String(selected));
@@ -1848,7 +2025,12 @@
       }).format(value ? new Date(value) : new Date());
     }
 
-    function scrollTranscript(behavior = 'smooth') {
+    function transcriptIsNearBottom() {
+      return chatTranscript.scrollHeight - chatTranscript.clientHeight - chatTranscript.scrollTop <= 72;
+    }
+
+    function scrollTranscript(behavior = 'smooth', force = false) {
+      if (!force && !transcriptIsNearBottom()) return;
       if (transcriptScrollFrame !== null) {
         cancelAnimationFrame(transcriptScrollFrame);
       }
@@ -2135,58 +2317,29 @@
       return { message, content, renderedContent };
     }
 
+    function createAssistantStreamMessage(createdAt) {
+      const message = document.createElement('div');
+      message.className = 'chat-message mr-auto max-w-[94%] rounded-2xl rounded-bl-md bg-white/[0.035] border border-white/[0.07] px-3.5 py-2.5';
+      const content = document.createElement('div');
+      content.className = 'assistant-content text-gray-200';
+      const textNode = document.createTextNode('');
+      content.append(textNode);
+      const footer = document.createElement('div');
+      footer.className = 'mt-2 flex items-center justify-between gap-2';
+      const time = document.createElement('span');
+      time.className = 'text-[10px] text-[#8e92a4]';
+      time.textContent = timestamp(createdAt);
+      footer.append(time);
+      message.append(content, footer);
+      chatTranscript.insertBefore(message, chatBottomSentinel);
+      return { message, content, textNode };
+    }
+
     function appendAssistantMessage(text, createdAt, shouldScroll = true) {
       const { message, content, renderedContent } = createAssistantMessage(text, createdAt);
       while (renderedContent.firstChild) content.append(renderedContent.firstChild);
       chatTranscript.insertBefore(message, chatBottomSentinel);
       if (shouldScroll) scrollTranscript();
-    }
-
-    async function appendNodeProgressively(source, target, message, expectedConversationId) {
-      if (!message.isConnected || conversationId !== expectedConversationId) return false;
-
-      if (source.nodeType === Node.TEXT_NODE) {
-        const characters = Array.from(source.textContent || '');
-        if (!characters.length) return true;
-        const output = document.createTextNode('');
-        target.append(output);
-        for (let index = 0; index < characters.length; index += 80) {
-          if (!message.isConnected || conversationId !== expectedConversationId) return false;
-          output.appendData(characters.slice(index, index + 80).join(''));
-          scrollTranscript('auto');
-          if (index + 80 < characters.length) {
-            await new Promise((resolve) => requestAnimationFrame(resolve));
-          }
-        }
-        return true;
-      }
-
-      if (source.nodeType !== Node.ELEMENT_NODE) {
-        target.append(source.cloneNode(true));
-        return true;
-      }
-
-      if (source.tagName === 'PRE') {
-        target.append(source);
-        scrollTranscript('auto');
-        return true;
-      }
-
-      const element = source.cloneNode(false);
-      target.append(element);
-      for (const child of Array.from(source.childNodes)) {
-        if (!await appendNodeProgressively(child, element, message, expectedConversationId)) return false;
-      }
-      return true;
-    }
-
-    async function appendAssistantMessageProgressively(text, createdAt, expectedConversationId) {
-      const { message, content, renderedContent } = createAssistantMessage(text, createdAt);
-      chatTranscript.insertBefore(message, chatBottomSentinel);
-      for (const block of Array.from(renderedContent.childNodes)) {
-        if (!await appendNodeProgressively(block, content, message, expectedConversationId)) break;
-      }
-      if (message.isConnected) scrollTranscript('auto');
     }
 
     function showChatError(message) {
@@ -2200,7 +2353,7 @@
     }
 
     async function sendPrompt(query, isRetry = false) {
-      if (isSending) return;
+      if (isSending || isCreatingConversation) return;
       if (isUploadingPdf) {
         showToast('Wait until BearX has finished reading the PDF.');
         return;
@@ -2216,15 +2369,11 @@
       }
 
       if (!conversationId) {
-        if (isCreatingConversation) return;
-        isCreatingConversation = true;
         try {
           await createNewChat(false);
         } catch (error) {
           showChatError(error.message || 'Could not start a new conversation. Please try again.');
           return;
-        } finally {
-          isCreatingConversation = false;
         }
       }
       if (!conversationId) return;
@@ -2249,11 +2398,29 @@
       typingIndicator.classList.add('flex');
       typingIndicatorLabel.textContent = requestPdf ? 'Reading your PDF' : 'BearX is thinking';
       typingIndicator.setAttribute('aria-label', requestPdf ? 'BearX is reading your PDF' : 'BearX is thinking');
-      scrollTranscript(isRetry ? 'auto' : 'smooth');
+      scrollTranscript(isRetry ? 'auto' : 'smooth', true);
 
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), requestPdf ? 180000 : 60000);
+      const timeoutId = setTimeout(() => controller.abort(), requestPdf ? 240000 : 150000);
       const requestConversationId = conversationId;
+      let streamMessage;
+      let streamedAnswer = '';
+      let receivedStreamChunk = false;
+      let previousPartialAnswer = '';
+      if (
+        isRetry
+        && incompleteAssistantMessage
+        && incompleteAssistantMessage.conversationId === requestConversationId
+        && incompleteAssistantMessage.message.isConnected
+      ) {
+        streamMessage = incompleteAssistantMessage;
+        previousPartialAnswer = streamMessage.textNode.data;
+      } else {
+        incompleteAssistantMessage = null;
+        streamMessage = createAssistantStreamMessage(new Date().toISOString());
+      }
+      streamMessage.conversationId = requestConversationId;
+      scrollTranscript(isRetry ? 'auto' : 'smooth', true);
 
       try {
         const requestBody = {
@@ -2262,22 +2429,29 @@
           request_id: requestId
         };
         if (requestPdf) requestBody.document_id = requestPdf.document_id;
-        const result = await apiRequest('/chat', {
-          method: 'POST',
-          body: requestBody,
-          signal: controller.signal
+        await streamChatRequest(requestBody, controller.signal, (chunk) => {
+          if (!streamMessage.message.isConnected || conversationId !== requestConversationId) return;
+          const shouldFollow = transcriptIsNearBottom();
+          if (!receivedStreamChunk) {
+            streamMessage.textNode.data = '';
+            receivedStreamChunk = true;
+            typingIndicatorLabel.textContent = 'BearX is responding';
+            typingIndicator.setAttribute('aria-label', 'BearX is responding');
+          }
+          streamMessage.textNode.appendData(chunk);
+          streamedAnswer += chunk;
+          scrollTranscript('auto', shouldFollow);
         });
-        if (typeof result.answer !== 'string' || !result.answer.trim()) {
+        if (!streamedAnswer.trim()) {
           throw new Error('BearX returned an empty answer. Please retry.');
         }
         if (conversationId === requestConversationId) {
-          typingIndicatorLabel.textContent = 'BearX is responding';
-          typingIndicator.setAttribute('aria-label', 'BearX is responding');
-          await appendAssistantMessageProgressively(
-            result.answer,
-            new Date().toISOString(),
-            requestConversationId
-          );
+          const shouldFollow = transcriptIsNearBottom();
+          const renderedAnswer = document.createDocumentFragment();
+          renderAssistantMarkdown(streamedAnswer, renderedAnswer);
+          streamMessage.content.replaceChildren(renderedAnswer);
+          scrollTranscript('smooth', shouldFollow);
+          incompleteAssistantMessage = null;
         }
         try {
           await loadConversations();
@@ -2286,9 +2460,17 @@
         }
       } catch (error) {
         const message = error.name === 'AbortError'
-          ? 'The request timed out. Please retry.'
+          ? 'The response timed out or the connection was interrupted. Retry to safely continue.'
           : (error.message || 'BearX could not complete the request. Please try again.');
-        if (conversationId === requestConversationId) showChatError(message);
+        if (conversationId === requestConversationId) {
+          if (streamedAnswer || previousPartialAnswer) {
+            incompleteAssistantMessage = streamMessage;
+          } else {
+            streamMessage.message.remove();
+            if (incompleteAssistantMessage === streamMessage) incompleteAssistantMessage = null;
+          }
+          showChatError(message);
+        }
       } finally {
         clearTimeout(timeoutId);
         typingIndicatorLabel.textContent = 'BearX is thinking';
@@ -2316,6 +2498,17 @@
     }
 
     promptForm?.addEventListener('submit', handlePromptSubmit);
+
+    promptInput?.addEventListener('focus', () => {
+      if (!window.matchMedia('(max-width: 1023px)').matches) return;
+      requestAnimationFrame(() => {
+        const workspaceCenter = document.getElementById('workspaceCenter');
+        workspaceCenter.scrollTo({
+          top: workspaceCenter.scrollHeight,
+          behavior: 'smooth'
+        });
+      });
+    });
 
     // Submit on Enter (Shift+Enter for newline)
     promptInput?.addEventListener('keydown', (e) => {
@@ -2397,11 +2590,7 @@
         });
       } catch (error) {
         if (error instanceof TypeError) {
-          throw new Error(
-            navigator.onLine
-              ? 'Backend temporarily unavailable. Please try again.'
-              : "You're offline. Please reconnect and try again."
-          );
+          throw new Error('Could not reach the BearX backend. Check that the backend is running and try again.');
         }
         throw error;
       }
@@ -2423,6 +2612,117 @@
         throw error;
       }
       return data;
+    }
+
+    async function streamChatRequest(body, signal, onChunk) {
+      if (!API_BASE_URL) {
+        throw new Error('Backend URL is not configured. Set the bearx-api-base-url meta value in index.html for this deployment.');
+      }
+
+      let response;
+      try {
+        response = await fetch(`${API_BASE_URL}/chat/stream`, {
+          method: 'POST',
+          headers: {
+            Accept: 'text/event-stream',
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(body),
+          credentials: 'include',
+          signal
+        });
+      } catch (error) {
+        if (error instanceof TypeError) {
+          throw new Error('Could not reach the BearX backend. Check that the backend is running and try again.');
+        }
+        throw error;
+      }
+
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        const detail = Array.isArray(data.detail)
+          ? data.detail.map((item) => item.msg).join(' ')
+          : (data.detail || data.error);
+        if (response.status === 404 && detail === 'Not Found') {
+          throw new Error('The running BearX backend is missing POST /chat/stream. Restart it with .\\start_bearx.ps1.');
+        }
+        const error = new Error(detail || `Request failed (${response.status}).`);
+        error.status = response.status;
+        if (response.status === 401 && currentUser) {
+          currentUser = null;
+          updateSidebarUser();
+          openAuthModal();
+        }
+        throw error;
+      }
+
+      if (response.headers.get('content-type')?.includes('application/json')) {
+        const data = await response.json();
+        if (typeof data.answer !== 'string' || !data.answer.trim()) {
+          throw new Error('BearX returned an empty answer. Please retry.');
+        }
+        onChunk(data.answer);
+        return;
+      }
+      if (!response.body) {
+        throw new Error('The streaming response was interrupted. Retry to continue.');
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let completed = false;
+      const processEvent = (block) => {
+        let eventName = 'message';
+        const dataLines = [];
+        for (const line of block.split('\n')) {
+          if (line.startsWith('event:')) eventName = line.slice(6).trim();
+          else if (line.startsWith('data:')) dataLines.push(line.slice(5).trimStart());
+        }
+        if (!dataLines.length) return;
+        let data;
+        try {
+          data = JSON.parse(dataLines.join('\n'));
+        } catch {
+          throw new Error('BearX sent an unreadable streaming response. Please retry.');
+        }
+        if (eventName === 'token' && typeof data.text === 'string') onChunk(data.text);
+        if (eventName === 'complete') completed = true;
+        if (eventName === 'error') {
+          throw new Error(data.detail || 'BearX could not complete the request. Please try again.');
+        }
+      };
+      const processAvailableEvents = (flush = false) => {
+        buffer = buffer.replace(/\r\n/g, '\n');
+        let separator = buffer.indexOf('\n\n');
+        while (separator !== -1) {
+          processEvent(buffer.slice(0, separator));
+          buffer = buffer.slice(separator + 2);
+          separator = buffer.indexOf('\n\n');
+        }
+        if (flush && buffer.trim()) {
+          processEvent(buffer);
+          buffer = '';
+        }
+      };
+
+      try {
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) {
+            buffer += decoder.decode();
+            processAvailableEvents(true);
+            break;
+          }
+          buffer += decoder.decode(value, { stream: true });
+          processAvailableEvents();
+        }
+      } finally {
+        reader.releaseLock();
+      }
+      if (!completed) {
+        throw new Error('The response connection ended before BearX finished. Retry to safely continue.');
+      }
     }
 
     function renderPdfStatus(filename, message, { loading = false, ready = false, error = false } = {}) {
@@ -2664,7 +2964,7 @@
       workspaceHasMessages = hasMessages;
       switchWorkspacePage('Intelligence');
       hideChatError();
-      if (hasMessages) scrollTranscript();
+      if (hasMessages) scrollTranscript('smooth', true);
       await loadConversations();
       closeMobileMenu();
     }
@@ -2674,21 +2974,26 @@
         openAuthModal();
         return null;
       }
-      if (isSending) return null;
-      const result = await apiRequest('/conversations', { method: 'POST' });
-      conversationId = result.conversation.id;
-      workspaceHasMessages = false;
-      clearTranscript();
-      switchWorkspacePage('Intelligence');
-      promptInput.value = '';
-      hideChatError();
-      lastPrompt = '';
-      lastPromptRequestId = null;
-      modePills.forEach((pill) => pill.classList.remove('border-white/25', 'bg-white/[0.09]', 'text-white'));
-      await loadConversations();
-      closeMobileMenu();
-      if (showNotice) showToast('New chat started. Your previous conversations are saved.');
-      return conversationId;
+      if (isSending || isCreatingConversation) return null;
+      isCreatingConversation = true;
+      try {
+        const result = await apiRequest('/conversations', { method: 'POST' });
+        conversationId = result.conversation.id;
+        workspaceHasMessages = false;
+        clearTranscript();
+        switchWorkspacePage('Intelligence');
+        promptInput.value = '';
+        hideChatError();
+        lastPrompt = '';
+        lastPromptRequestId = null;
+        modePills.forEach((pill) => pill.classList.remove('border-white/25', 'bg-white/[0.09]', 'text-white'));
+        await loadConversations();
+        closeMobileMenu();
+        if (showNotice) showToast('New chat started. Your previous conversations are saved.');
+        return conversationId;
+      } finally {
+        isCreatingConversation = false;
+      }
     }
 
     async function initializeUserWorkspace() {
@@ -2910,8 +3215,11 @@
           scope: './',
           updateViaCache: 'none'
         })
-          .then(() => {
-            pwaStatus.textContent = 'Offline app shell is ready. AI chat and PDF processing need internet.';
+          .then((registration) => {
+            pwaStatus.textContent = 'Offline support is ready. App updates are checked automatically.';
+            registration.update().catch((error) => {
+              console.warn('BearX service worker update check failed:', error);
+            });
           })
           .catch((error) => {
             console.error('BearX service worker registration failed:', error);

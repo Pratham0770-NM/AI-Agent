@@ -11,6 +11,7 @@ _RATE_LIMITS = {
     ("POST", "/auth/login"): (10, 60),
     ("POST", "/auth/register"): (10, 60),
     ("POST", "/chat"): (30, 60),
+    ("POST", "/chat/stream"): (30, 60),
     ("POST", "/pdf/upload"): (10, 60),
 }
 _DEFAULT_LIMIT = (120, 60)

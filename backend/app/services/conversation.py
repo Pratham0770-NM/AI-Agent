@@ -1,3 +1,6 @@
+from collections.abc import Callable
+
+from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.messages import AIMessage, HumanMessage
 
 from app.agent.graph import agent_graph, checkpointer
@@ -9,11 +12,27 @@ class ConversationError(RuntimeError):
     """Raised when LangGraph cannot process or reset a conversation."""
 
 
+class _TokenCallback(BaseCallbackHandler):
+    def __init__(self, on_token: Callable[[str], None]) -> None:
+        self.on_token = on_token
+
+    def on_llm_new_token(self, token: str, **_kwargs: object) -> None:
+        if token:
+            self.on_token(token)
+
+
+def conversation_has_checkpoint(conversation_id: str) -> bool:
+    """Return whether this thread already has in-memory conversation messages."""
+    config = {"configurable": {"thread_id": conversation_id}}
+    return bool(agent_graph.get_state(config).values.get("messages", []))
+
+
 def run_conversation(
     conversation_id: str,
     message: str,
     history: list[dict] | None = None,
     system_prompt: str | None = None,
+    token_callback: Callable[[str], None] | None = None,
 ) -> str:
     """Run a user message through the compiled LangGraph workflow."""
     try:
@@ -33,12 +52,20 @@ def run_conversation(
             and messages[-1].content == message
         ):
             messages.append(HumanMessage(content=message))
+        invoke_config = {
+            "configurable": {
+                "thread_id": conversation_id,
+                "streaming": token_callback is not None,
+            }
+        }
+        if token_callback is not None:
+            invoke_config["callbacks"] = [_TokenCallback(token_callback)]
         result = agent_graph.invoke(
             {
                 "messages": messages,
                 "system_prompt": system_prompt or SYSTEM_PROMPT,
             },
-            config=config,
+            config=invoke_config,
         )
     except ConfigurationError:
         raise

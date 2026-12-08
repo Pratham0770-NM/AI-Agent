@@ -21,7 +21,7 @@ import app.database as database
 from app.agent.prompts import SYSTEM_PROMPT
 from app.main import app
 from app.middleware.rate_limit import request_rate_limiter
-from app.models import Base, User, UserActivity
+from app.models import Base, Message, User, UserActivity
 from app.services.gemini import (
     GEMINI_MAX_RETRIES,
     GEMINI_TIMEOUT_SECONDS,
@@ -29,7 +29,12 @@ from app.services.gemini import (
 )
 from app.services.security import verify_password
 from app.database import check_database_connection
-from app.services.postgres import create_conversation, save_user_message
+from app.services.postgres import (
+    create_conversation,
+    get_conversation_context,
+    get_conversation_messages,
+    save_user_message,
+)
 
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
@@ -152,6 +157,158 @@ class SecurityAndPerformanceTests(unittest.TestCase):
         self.assertIn("application/json", response.headers["content-type"])
         self.assertEqual(response.json()["answer"], payload)
 
+    def test_streaming_chat_emits_chunks_and_reuses_completed_response(self) -> None:
+        with patch("app.api.auth_routes.auth_cookie_secure", return_value=False):
+            registration = self.client.post(
+                "/auth/register",
+                json={
+                    "name": "Streaming Test",
+                    "email": "streaming@example.test",
+                    "password": "SecureTest123",
+                },
+            )
+        self.assertEqual(registration.status_code, 201)
+        conversation_id = self.client.post("/conversations").json()["conversation"]["id"]
+        payload = {
+            "message": "Stream a test response",
+            "conversation_id": conversation_id,
+            "request_id": str(uuid.uuid4()),
+        }
+
+        def stream_answer(*_args, token_callback=None, **_kwargs):
+            token_callback("Streaming ")
+            token_callback("answer.")
+            return "Streaming answer."
+
+        with patch("app.api.routes.run_conversation", side_effect=stream_answer) as model:
+            response = self.client.post("/chat/stream", json=payload)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("text/event-stream", response.headers["content-type"])
+        self.assertIn('event: token\ndata: {"text":"Streaming "}', response.text)
+        self.assertIn('event: token\ndata: {"text":"answer."}', response.text)
+        self.assertIn("event: complete", response.text)
+        self.assertEqual(model.call_count, 1)
+
+        with patch("app.api.routes.run_conversation") as model:
+            repeated = self.client.post("/chat/stream", json=payload)
+        self.assertEqual(repeated.status_code, 200)
+        self.assertIn("event: complete", repeated.text)
+        self.assertEqual(model.call_count, 0)
+        messages = get_conversation_messages(
+            registration.json()["user"]["id"],
+            conversation_id,
+        )
+        self.assertEqual([item["role"] for item in messages], ["user", "assistant"])
+
+    def test_interrupted_stream_can_retry_without_duplicate_messages(self) -> None:
+        with patch("app.api.auth_routes.auth_cookie_secure", return_value=False):
+            registration = self.client.post(
+                "/auth/register",
+                json={
+                    "name": "Interrupted Stream",
+                    "email": "interrupted-stream@example.test",
+                    "password": "SecureTest123",
+                },
+            )
+        self.assertEqual(registration.status_code, 201)
+        conversation_id = self.client.post("/conversations").json()["conversation"]["id"]
+        payload = {
+            "message": "Recover an interrupted stream",
+            "conversation_id": conversation_id,
+            "request_id": str(uuid.uuid4()),
+        }
+
+        def interrupt_after_partial(*_args, token_callback=None, **_kwargs):
+            token_callback("Partial response")
+            raise RuntimeError("simulated connection failure")
+
+        with patch(
+            "app.api.routes.run_conversation",
+            side_effect=interrupt_after_partial,
+        ):
+            interrupted = self.client.post("/chat/stream", json=payload)
+        self.assertEqual(interrupted.status_code, 200)
+        self.assertIn('event: token\ndata: {"text":"Partial response"}', interrupted.text)
+        self.assertIn("event: error", interrupted.text)
+
+        def recover(*_args, token_callback=None, **_kwargs):
+            token_callback("Recovered answer.")
+            return "Recovered answer."
+
+        with patch("app.api.routes.run_conversation", side_effect=recover):
+            retried = self.client.post("/chat/stream", json=payload)
+        self.assertEqual(retried.status_code, 200)
+        self.assertIn("event: complete", retried.text)
+        messages = get_conversation_messages(
+            registration.json()["user"]["id"],
+            conversation_id,
+        )
+        self.assertEqual([item["role"] for item in messages], ["user", "assistant"])
+
+    def test_chat_reuses_checkpoint_without_loading_database_history(self) -> None:
+        with patch("app.api.auth_routes.auth_cookie_secure", return_value=False):
+            registration = self.client.post(
+                "/auth/register",
+                json={
+                    "name": "Checkpoint Test",
+                    "email": "checkpoint@example.test",
+                    "password": "SecureTest123",
+                },
+            )
+        self.assertEqual(registration.status_code, 201)
+        conversation_id = self.client.post("/conversations").json()["conversation"]["id"]
+
+        with patch("app.api.routes.conversation_has_checkpoint", return_value=True), patch(
+            "app.api.routes.get_conversation_context",
+            side_effect=AssertionError("persisted history should not be reloaded"),
+        ), patch("app.api.routes.run_conversation", return_value="Checkpoint response"):
+            response = self.client.post(
+                "/chat",
+                json={
+                    "message": "Use the existing checkpoint",
+                    "conversation_id": conversation_id,
+                    "request_id": str(uuid.uuid4()),
+                },
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["answer"], "Checkpoint response")
+
+    def test_persisted_chat_context_is_bounded_to_recent_messages(self) -> None:
+        with patch("app.api.auth_routes.auth_cookie_secure", return_value=False):
+            registration = self.client.post(
+                "/auth/register",
+                json={
+                    "name": "Context Window Test",
+                    "email": "context-window@example.test",
+                    "password": "SecureTest123",
+                },
+            )
+        self.assertEqual(registration.status_code, 201)
+        user_id = registration.json()["user"]["id"]
+        conversation_id = str(uuid.uuid4())
+        create_conversation(conversation_id, user_id)
+        created_at = datetime.now(timezone.utc)
+        with database.session_scope() as session:
+            session.add_all(
+                [
+                    Message(
+                        conversation_id=conversation_id,
+                        user_id=user_id,
+                        role="user" if index % 2 == 0 else "assistant",
+                        content=f"context-message-{index}",
+                        created_at=created_at + timedelta(seconds=index),
+                    )
+                    for index in range(60)
+                ]
+            )
+
+        history = get_conversation_context(user_id, conversation_id)
+        self.assertEqual(len(history), 40)
+        self.assertEqual(history[0]["content"], "context-message-20")
+        self.assertEqual(history[-1]["content"], "context-message-59")
+
     def test_chat_can_retry_after_assistant_response_persistence_failure(self) -> None:
         with patch("app.api.auth_routes.auth_cookie_secure", return_value=False):
             registration = self.client.post(
@@ -228,6 +385,8 @@ class SecurityAndPerformanceTests(unittest.TestCase):
         self.assertEqual(reclaimed.json()["answer"], "Recovered answer")
 
     def test_gemini_client_has_bounded_timeout_and_retry(self) -> None:
+        create_gemini_model.cache_clear()
+        self.addCleanup(create_gemini_model.cache_clear)
         with patch("app.services.gemini.get_api_key", return_value="local-test-key"), patch(
             "app.services.gemini.get_gemini_model",
             return_value="test-model",
@@ -389,7 +548,7 @@ class SecurityAndPerformanceTests(unittest.TestCase):
             f"{statistics.median(durations_ms):.2f}ms p95={p95:.2f}ms"
         )
 
-    def test_editor_tasks_require_manual_start(self) -> None:
+    def test_editor_tasks_start_on_folder_open(self) -> None:
         settings = json.loads(
             (REPOSITORY_ROOT / ".vscode" / "settings.json").read_text(
                 encoding="utf-8"
@@ -401,12 +560,18 @@ class SecurityAndPerformanceTests(unittest.TestCase):
             )
         )
 
-        self.assertEqual(settings["task.allowAutomaticTasks"], "off")
+        self.assertEqual(settings["task.allowAutomaticTasks"], "on")
         self.assertTrue(
             all(
-                task.get("runOptions", {}).get("runOn") != "folderOpen"
+                task.get("runOptions", {}).get("runOn") == "folderOpen"
                 for task in tasks["tasks"]
             )
+        )
+        self.assertTrue(
+            all(not task.get("isBackground", False) for task in tasks["tasks"])
+        )
+        self.assertTrue(
+            all(not task.get("problemMatcher") for task in tasks["tasks"])
         )
 
 

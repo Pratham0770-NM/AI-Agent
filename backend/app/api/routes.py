@@ -1,8 +1,12 @@
+import json
 import logging
+import queue
+import threading
 import uuid
 from typing import NoReturn
 
 from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile, status
+from fastapi.responses import StreamingResponse
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.agent.graph import agent_graph
@@ -17,6 +21,7 @@ from app.schemas import (
 )
 from app.services.conversation import (
     ConversationError,
+    conversation_has_checkpoint,
     reset_conversation,
     run_conversation,
 )
@@ -107,18 +112,10 @@ def health() -> dict:
     }
 
 
-@router.post("/chat", response_model=ChatResponse)
-def chat(
+def _prepare_chat(
     request: ChatRequest,
-    user: dict = Depends(require_current_user),
-) -> ChatResponse:
-    history = get_conversation_context(user["id"], request.conversation_id)
-    if history is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Conversation not found.",
-        )
-
+    user: dict,
+) -> tuple[str, str | None, list[dict] | None, str | None]:
     pdf_document = None
     system_prompt = None
     if request.document_id:
@@ -139,22 +136,6 @@ def chat(
             )
         )
     try:
-        cached_answer = get_completed_response(
-            user["id"], request.conversation_id, request_id, request.message
-        )
-    except IdempotencyConflict as exc:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="This request ID was already used for a different message.",
-        ) from exc
-    if cached_answer is not None:
-        return ChatResponse(
-            success=True,
-            conversation_id=request.conversation_id,
-            answer=cached_answer,
-            error=None,
-        )
-    try:
         saved = save_user_message(
             user["id"],
             request.conversation_id,
@@ -172,19 +153,48 @@ def chat(
             detail="Conversation not found.",
         )
     if not saved:
-        cached_answer = get_completed_response(
-            user["id"], request.conversation_id, request_id, request.message
-        )
-        if cached_answer is not None:
-            return ChatResponse(
-                success=True,
-                conversation_id=request.conversation_id,
-                answer=cached_answer,
-                error=None,
+        try:
+            cached_answer = get_completed_response(
+                user["id"], request.conversation_id, request_id, request.message
             )
+        except IdempotencyConflict as exc:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="This request ID was already used for a different message.",
+            ) from exc
+        if cached_answer is not None:
+            return request_id, system_prompt, None, cached_answer
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="This request is already being processed.",
+        )
+
+    history = None
+    if not conversation_has_checkpoint(request.conversation_id):
+        history = get_conversation_context(user["id"], request.conversation_id)
+        if history is None:
+            mark_user_message_failed(
+                user["id"], request.conversation_id, request_id, "ConversationNotFound"
+            )
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Conversation not found.",
+            )
+    return request_id, system_prompt, history, None
+
+
+@router.post("/chat", response_model=ChatResponse)
+def chat(
+    request: ChatRequest,
+    user: dict = Depends(require_current_user),
+) -> ChatResponse:
+    request_id, system_prompt, history, cached_answer = _prepare_chat(request, user)
+    if cached_answer is not None:
+        return ChatResponse(
+            success=True,
+            conversation_id=request.conversation_id,
+            answer=cached_answer,
+            error=None,
         )
 
     try:
@@ -229,6 +239,116 @@ def chat(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Conversation not found.",
         ) from exc
+
+
+def _sse_event(event_name: str, payload: dict) -> str:
+    return f"event: {event_name}\ndata: {json.dumps(payload, separators=(',', ':'))}\n\n"
+
+
+def _mark_stream_failed(
+    user_id: str,
+    conversation_id: str,
+    request_id: str,
+    error_type: str,
+) -> None:
+    try:
+        mark_user_message_failed(user_id, conversation_id, request_id, error_type)
+    except SQLAlchemyError as exc:
+        logger.warning(
+            "Streaming chat failure state could not be saved (%s).",
+            type(exc).__name__,
+        )
+
+
+@router.post("/chat/stream")
+def stream_chat(
+    request: ChatRequest,
+    user: dict = Depends(require_current_user),
+) -> StreamingResponse:
+    request_id, system_prompt, history, cached_answer = _prepare_chat(request, user)
+
+    def event_stream():
+        yield _sse_event("ready", {"conversation_id": request.conversation_id})
+        if cached_answer is not None:
+            yield _sse_event("token", {"text": cached_answer})
+            yield _sse_event("complete", {})
+            return
+
+        events: queue.Queue[tuple[str, object] | None] = queue.Queue()
+
+        def publish_token(token: str) -> None:
+            events.put(("token", token))
+
+        def generate_response() -> None:
+            try:
+                answer = run_conversation(
+                    request.conversation_id,
+                    request.message,
+                    history,
+                    system_prompt=system_prompt,
+                    token_callback=publish_token,
+                )
+                save_assistant_message(
+                    user["id"],
+                    request.conversation_id,
+                    request_id,
+                    answer,
+                )
+                events.put(("complete", {}))
+            except ConfigurationError as exc:
+                _mark_stream_failed(
+                    user["id"], request.conversation_id, request_id, type(exc).__name__
+                )
+                events.put(("error", {"detail": str(exc)}))
+            except SQLAlchemyError as exc:
+                _mark_stream_failed(
+                    user["id"], request.conversation_id, request_id, type(exc).__name__
+                )
+                logger.warning("Streaming chat persistence failed (%s).", type(exc).__name__)
+                events.put(("error", {"detail": "The database is temporarily unavailable."}))
+            except ConversationError as exc:
+                _mark_stream_failed(
+                    user["id"], request.conversation_id, request_id, type(exc).__name__
+                )
+                events.put(("error", {"detail": _agent_http_error(exc).detail}))
+            except LookupError:
+                _mark_stream_failed(
+                    user["id"], request.conversation_id, request_id, "ConversationNotFound"
+                )
+                events.put(("error", {"detail": "Conversation not found."}))
+            except Exception as exc:
+                _mark_stream_failed(
+                    user["id"], request.conversation_id, request_id, type(exc).__name__
+                )
+                logger.error("Unexpected streaming chat failure (%s).", type(exc).__name__)
+                events.put(
+                    (
+                        "error",
+                        {"detail": "BearX could not complete the request. Please try again."},
+                    )
+                )
+            finally:
+                events.put(None)
+
+        threading.Thread(target=generate_response, daemon=True).start()
+        while True:
+            item = events.get()
+            if item is None:
+                return
+            event_name, payload = item
+            if event_name == "token":
+                yield _sse_event(event_name, {"text": payload})
+            else:
+                yield _sse_event(event_name, payload if isinstance(payload, dict) else {})
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache, no-transform",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 @router.post("/pdf/upload", status_code=status.HTTP_201_CREATED)

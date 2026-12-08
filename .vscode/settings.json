@@ -1,5 +1,5 @@
 {
     "python.terminal.useEnvFile": true,
     "python.defaultInterpreterPath": "${workspaceFolder}\\backend\\.venv\\Scripts\\python.exe",
-    "task.allowAutomaticTasks": "off"
+    "task.allowAutomaticTasks": "on"
 }

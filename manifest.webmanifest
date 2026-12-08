@@ -7,9 +7,15 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "theme_color": "#08080c",
-  "background_color": "#08080c",
+  "theme_color": "#090a0d",
+  "background_color": "#090a0d",
   "icons": [
+    {
+      "src": "./assets/branding/bearx-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
     {
       "src": "./assets/icons/bearx-192.png",
       "sizes": "192x192",
