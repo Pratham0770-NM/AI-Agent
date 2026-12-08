@@ -39,7 +39,8 @@ if replacements != 1:
     raise RuntimeError("Could not find the BearX API base URL meta tag.")
 
 PUBLISH_DIR.mkdir(parents=True, exist_ok=True)
-allowed_files = {"index.html"}
+root_files = {"index.html", "manifest.webmanifest", "offline.html", "sw.js"}
+allowed_files = set(root_files)
 allowed_files.update(
     path.relative_to(PROJECT_ROOT).as_posix()
     for path in (PROJECT_ROOT / "assets").rglob("*")
@@ -57,6 +58,8 @@ if unexpected_files:
     )
 
 (PUBLISH_DIR / "index.html").write_text(html_content, encoding="utf-8")
+for name in root_files - {"index.html"}:
+    shutil.copy2(PROJECT_ROOT / name, PUBLISH_DIR / name)
 shutil.copytree(
     PROJECT_ROOT / "assets",
     PUBLISH_DIR / "assets",

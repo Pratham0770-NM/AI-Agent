@@ -214,6 +214,11 @@ def chat(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=str(exc),
         ) from exc
+    except SQLAlchemyError as exc:
+        mark_user_message_failed(
+            user["id"], request.conversation_id, request_id, type(exc).__name__
+        )
+        raise
     except ConversationError as exc:
         mark_user_message_failed(
             user["id"], request.conversation_id, request_id, type(exc).__name__

@@ -28,12 +28,13 @@ def get_gemini_model() -> str:
 
 
 def get_cors_origins() -> List[str]:
-    configured = os.getenv(
-        "CORS_ORIGINS",
+    default_origins = (
         "http://localhost:3000,http://127.0.0.1:3000,"
         "http://localhost:5500,http://127.0.0.1:5500,"
-        "http://localhost:8080,http://127.0.0.1:8080",
+        "http://localhost:8001,http://127.0.0.1:8001,"
+        "http://localhost:8080,http://127.0.0.1:8080"
     )
+    configured = os.getenv("CORS_ORIGINS", default_origins)
     return [origin.strip() for origin in configured.split(",") if origin.strip()]
 
 
@@ -52,6 +53,10 @@ def get_database_url() -> str:
     database_url = os.getenv("DATABASE_URL", "").strip()
     if not database_url:
         raise ConfigurationError("DATABASE_URL is missing. Add it to backend/.env.")
+    while database_url.startswith("DATABASE_URL="):
+        database_url = database_url[len("DATABASE_URL="):].strip()
+    if not database_url:
+        raise ConfigurationError("DATABASE_URL is empty. Add it to backend/.env.")
     return database_url
 
 

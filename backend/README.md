@@ -50,6 +50,12 @@ The Supabase schema already exists. **Do not run Alembic migrations** against it
 
 Do not run the SQLite import unless you have separately reviewed the source data and approved importing the supported users, conversations, and messages. The importer never deletes or changes the SQLite file.
 
+### Manual startup in VS Code
+
+The workspace does not start repository tasks automatically when it opens. To start either service, select **Terminal > Run Task** and choose **BearX: Start frontend** or **BearX: Start backend**. The frontend is served at `http://127.0.0.1:5500`; the backend uses `http://127.0.0.1:8001`, which is also the frontend's local API default. The startup tasks check these ports first, reuse a responding BearX server, and stop with an explicit error if another process owns a port. Set `DATABASE_URL` in `backend\.env` to the PostgreSQL URL itself; do not repeat `DATABASE_URL=` inside its value.
+
+Port 8000 is not used by this project because it is already occupied on this machine by another Windows service. Live Server is installed, but the workspace uses its guarded Python HTTP-server task; do not start Live Server at the same time because it would compete for port 5500.
+
 Start the server:
 
 ```powershell
@@ -102,7 +108,13 @@ Profile photos are not uploaded because this project has no configured object-st
 
 Passwords are stored as PBKDF2-HMAC-SHA256 hashes, never as plain text. The browser receives a random token in an HttpOnly, SameSite=Lax cookie; its hash and revocation event are stored in the TEXT `user_activity.details` column because there is no sessions table. The existing `user_activity.user_id` FK points to `user_activity.id`, so the application creates a self-referencing account anchor before writing that user's activity. `login_history.id` is also constrained to reference `users.id`; accordingly, it can hold only the latest login attempt per existing account, and attempts for unknown emails cannot be stored there. These are code-only compatibility workarounds, not schema corrections. Successful logins update `users.last_login`; failed attempts for known users, registration, logout, profile changes, and chat activity receive UTC timestamps. `role` determines administrator access and must never be accepted from user profile input. Set `AUTH_COOKIE_SECURE=true` when serving over HTTPS. CORS allows credentials only from the origins listed in `CORS_ORIGINS`.
 
+For state-changing requests, a supplied `Origin` header must exactly match the CORS allowlist. This also blocks simple cross-origin form submissions that CORS alone would not prevent. Requests without an `Origin` header remain accepted for non-browser clients.
+
 Each conversation ID is a UUID and ownership is checked for history, chat, reset, and deletion operations. User messages are persisted before the model call; failed request state and retry metadata are stored in `user_activity.details` because `messages` has no request ID or status columns. Reusing the same request ID with the same content can reuse the saved response; requests without a client-supplied request ID cannot be deduplicated. LangGraph uses the conversation ID as its `thread_id`; when an in-memory checkpoint is absent, persisted messages seed the next request.
+
+The API applies per-client-IP limits: 10 login attempts per minute, 10 registrations per minute, 30 chat requests per minute, 10 PDF uploads per minute, and 120 requests per minute for other routes. Exceeded limits return HTTP 429 with `Retry-After`. Counters are process-local and use the direct ASGI peer address; they are not shared across workers or replicas and do not trust forwarded-IP headers. Production deployments with multiple workers or a reverse proxy should also enforce coordinated limits at a trusted gateway.
+
+Gemini requests have a 120-second client timeout and at most one retry. A chat request whose response could not be persisted is marked failed when possible; pending requests older than ten minutes can be retried after a database outage. These defaults bound provider wait/retry behavior and avoid permanently locking an idempotency key after a transient persistence failure.
 
 ## PDF reader
 
@@ -126,7 +138,9 @@ Do not use `*` with credentials in production. Add only trusted frontend origins
 
 ## Production deployment
 
-The existing frontend is a static HTML/CSS/JavaScript site and has no JavaScript bundling step. Deploy the project root to Netlify; the root `netlify.toml` runs `deploy/build_static.py`, which stages only the existing `index.html` and `assets/` directory into `dist/` so backend configuration and data cannot be published with the site. Set the Netlify build environment variable `BEARX_API_BASE_URL` to the public HTTPS API origin, for example `https://api.example.com`; the build script injects it into the staged HTML and refuses to build without a valid HTTPS URL. Do not put credentials in the frontend.
+The existing frontend is a static HTML/CSS/JavaScript site and has no JavaScript bundling step. Deploy the project root to Netlify; the root `netlify.toml` runs `deploy/build_static.py`, which stages `index.html`, `manifest.webmanifest`, `sw.js`, `offline.html`, and the `assets/` directory into `dist/` so backend configuration and data cannot be published with the site. Set the Netlify build environment variable `BEARX_API_BASE_URL` to the public HTTPS API origin, for example `https://api.example.com`; the build script injects it into the staged HTML and refuses to build without a valid HTTPS URL. Do not put credentials in the frontend.
+
+The static site includes an installable PWA manifest, generated BearX icons, a static-shell-only service worker, and an offline fallback page. Navigation is network-first and serves the cached offline page only when the service worker reports that the browser is offline; a backend/API outage is reported separately and never takes the site offline. The service worker never caches cross-origin requests, API routes, authorization requests, or private/no-store responses, and it bypasses the browser HTTP cache when refreshing the app shell. For local testing, serve the project root on `http://127.0.0.1:5500` (loopback is treated as a secure context by modern browsers). For deployment, use HTTPS for the frontend and backend, set `BEARX_API_BASE_URL` to the deployed API origin, and set backend `CORS_ORIGINS` to the exact deployed frontend origin. The production frontend hostname must be supplied by the deployment owner; do not guess it.
 
 Deploy the backend as a Docker web service using `backend/Dockerfile` and `backend` as its build context. The image intentionally excludes `.env`, the local SQLite database, tests, and historical Alembic files. Configure these environment variables in the backend hosting provider's secret/environment settings:
 

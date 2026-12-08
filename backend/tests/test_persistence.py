@@ -17,6 +17,7 @@ os.environ.setdefault("DATABASE_URL", "sqlite+pysqlite:///:memory:")
 import app.database as database
 from app.api.routes import ConversationError
 from app.main import app
+from app.config import get_database_url
 from app.models import (
     Base,
     Conversation,
@@ -567,6 +568,20 @@ class SqliteImportTests(unittest.TestCase):
 
 
 class DatabaseEngineConfigurationTests(unittest.TestCase):
+    def test_repeated_database_assignment_prefix_is_unwrapped(self) -> None:
+        with patch.dict(
+            os.environ,
+            {
+                "DATABASE_URL": (
+                    "DATABASE_URL=postgresql://user:password@db.example.test/app"
+                )
+            },
+        ):
+            self.assertEqual(
+                get_database_url(),
+                "postgresql://user:password@db.example.test/app",
+            )
+
     def test_supabase_defaults_to_ssl_and_preserves_encoded_password(self) -> None:
         engine = database.build_engine(
             "postgresql://postgres:p%40ss%2Fword@aws-0-region.pooler.supabase.com:5432/postgres"

@@ -14,6 +14,7 @@ from app.services.security import SESSION_DAYS
 
 
 logger = logging.getLogger(__name__)
+PENDING_CHAT_RETRY_SECONDS = 10 * 60
 
 
 class IdempotencyConflict(ValueError):
@@ -482,6 +483,7 @@ def save_user_message(
             return None
 
         activity = _request_activity(session, user_id, conversation_id, request_id)
+        now = utc_now()
         content_hash = hashlib.sha256(content.encode("utf-8")).hexdigest()
         if activity is not None:
             details = _parse_details(activity.details)
@@ -489,11 +491,25 @@ def save_user_message(
                 raise IdempotencyConflict(
                     "request_id was already used for another message."
                 )
-            if details.get("status") == "failed":
+            attempt_started = details.get("attempt_started_at")
+            if isinstance(attempt_started, str):
+                try:
+                    started_at = _from_iso(attempt_started)
+                except ValueError:
+                    started_at = _aware(activity.created_at) if activity.created_at else now
+            else:
+                started_at = _aware(activity.created_at) if activity.created_at else now
+            pending_expired = (
+                details.get("status") == "pending"
+                and started_at
+                <= now - timedelta(seconds=PENDING_CHAT_RETRY_SECONDS)
+            )
+            if details.get("status") == "failed" or pending_expired:
                 details["status"] = "pending"
+                details["attempt_started_at"] = _iso(now)
                 details.pop("error_type", None)
                 activity.details = _details(details)
-                conversation.updated_at = utc_now()
+                conversation.updated_at = now
                 return True
             return False
 
@@ -512,7 +528,7 @@ def save_user_message(
             content=content,
         )
         session.add(user_message)
-        conversation.updated_at = utc_now()
+        conversation.updated_at = now
         _add_activity(
             session,
             user_id,
@@ -523,6 +539,7 @@ def save_user_message(
                 "content_sha256": content_hash,
                 "user_message_id": user_message.id,
                 "status": "pending",
+                "attempt_started_at": _iso(now),
             },
         )
         _add_activity(session, user_id, "chat_submitted", conversation_id)

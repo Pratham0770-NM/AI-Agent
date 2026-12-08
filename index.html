@@ -2,9 +2,18 @@
 <html lang="en" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>BearX — Personal AI Assistant</title>
-  <meta name="bearx-api-base-url" content="" />
+  <meta name="theme-color" content="#08080c" />
+  <meta name="description" content="Your Personal AI Assistant." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="BearX" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/bearx-192.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="./assets/icons/bearx-512.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png" />
+  <meta name="bearx-api-base-url" content="http://127.0.0.1:8001" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
@@ -45,6 +54,25 @@
       color: #ffffff;
       font-family: 'Inter', sans-serif;
       overflow-x: hidden;
+    }
+
+    body.min-h-screen {
+      min-height: 100vh;
+      min-height: 100dvh;
+    }
+
+    #mobileTopHeader {
+      padding-top: calc(0.75rem + env(safe-area-inset-top, 0px));
+    }
+
+    #sidebar {
+      padding-bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+      padding-left: calc(1rem + env(safe-area-inset-left, 0px));
+      padding-right: calc(1rem + env(safe-area-inset-right, 0px));
+    }
+
+    #promptArea {
+      padding-bottom: env(safe-area-inset-bottom, 0px);
     }
 
     /* Architectural subtle background grid with radial fade */
@@ -542,6 +570,29 @@
 
     @media (max-width: 640px) {
       .chat-transcript { max-height: 38vh; }
+      #mobileTopHeader {
+        padding-left: calc(1rem + env(safe-area-inset-left, 0px));
+        padding-right: calc(1rem + env(safe-area-inset-right, 0px));
+      }
+      #mobileMenuBtn,
+      #newChatBtn,
+      #attachBtn,
+      #micBtn,
+      #submitPromptBtn,
+      .nav-item {
+        min-height: 44px;
+      }
+      #mobileMenuBtn,
+      #micBtn,
+      #submitPromptBtn {
+        min-width: 44px;
+      }
+      #submitPromptBtn,
+      #micBtn {
+        width: 44px;
+        height: 44px;
+      }
+      #promptArea { width: 100%; }
     }
   </style>
 </head>
@@ -780,6 +831,10 @@
         </div>
       </header>
 
+      <div id="offlineNotice" class="hidden relative z-20 mx-4 mt-3 rounded-xl border border-amber-300/20 bg-amber-400/[0.08] px-3 py-2 text-xs text-amber-100" role="status" aria-live="polite">
+        You're offline. BearX chat and PDF processing require an internet connection.
+      </div>
+
       <!-- FLOATING RIGHT-SIDE ACTION DOCK -->
       <div class="hidden">
         <!-- Bookmark Button (Highlighted top glow) -->
@@ -821,6 +876,14 @@
               <button id="themeLightBtn" type="button" data-theme-choice="light" aria-pressed="false" class="rounded-lg border border-white/10 px-4 py-2 text-xs text-gray-300 hover:bg-white/[0.06] transition-colors">Light</button>
             </div>
             <p id="themeStatus" class="mt-2 text-xs text-[#8e92a4]" role="status" aria-live="polite"></p>
+          </div>
+          <div class="mt-5 border-t border-white/[0.08] pt-5">
+            <h2 class="text-sm font-medium text-gray-100">Install BearX</h2>
+            <p class="mt-1 text-xs text-[#8e92a4]">Install the app for a standalone, home-screen experience.</p>
+            <button id="installAppBtn" type="button" class="mt-3 min-h-11 rounded-lg border border-violet-300/20 bg-violet-400/[0.08] px-4 py-2.5 text-xs font-medium text-violet-100 hover:bg-violet-400/[0.14] transition-colors">Install BearX App</button>
+            <p id="installStatus" class="mt-2 text-xs text-[#8e92a4]" role="status" aria-live="polite"></p>
+            <p id="installInstructions" class="hidden mt-2 rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-xs leading-relaxed text-gray-300" role="status" aria-live="polite"></p>
+            <p id="pwaStatus" class="mt-2 text-[10px] text-[#74788a]" role="status" aria-live="polite">Checking offline support…</p>
           </div>
           <div class="mt-5 border-t border-white/[0.08] pt-5">
             <h2 class="text-sm font-medium text-gray-100">Account</h2>
@@ -2335,7 +2398,9 @@
       } catch (error) {
         if (error instanceof TypeError) {
           throw new Error(
-            `Cannot connect to BearX at ${API_BASE_URL}. Check that the backend is running and allows ${window.location.origin} in CORS.`
+            navigator.onLine
+              ? 'Backend temporarily unavailable. Please try again.'
+              : "You're offline. Please reconnect and try again."
           );
         }
         throw error;
@@ -2755,6 +2820,109 @@
       }
     }
 
+    const installAppBtn = document.getElementById('installAppBtn');
+    const installStatus = document.getElementById('installStatus');
+    const installInstructions = document.getElementById('installInstructions');
+    const pwaStatus = document.getElementById('pwaStatus');
+    const offlineNotice = document.getElementById('offlineNotice');
+    let deferredInstallPrompt = null;
+
+    function isInstalledApp() {
+      return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+        || window.navigator.standalone === true;
+    }
+
+    function updateInstallState() {
+      const installed = isInstalledApp();
+      installAppBtn.classList.toggle('hidden', installed);
+      if (installed) {
+        installStatus.textContent = 'BearX is running as an installed app.';
+      } else if (deferredInstallPrompt) {
+        installStatus.textContent = 'Ready to install on this device.';
+      } else if (!installStatus.textContent) {
+        installStatus.textContent = 'Use your browser menu to install BearX when the option is available.';
+      }
+    }
+
+    function showManualInstallInstructions() {
+      const userAgent = navigator.userAgent || '';
+      let instructions = 'Open your browser menu and choose “Install app” or “Add to Home screen”. If that option is unavailable, open BearX in a supported browser over HTTPS and try again.';
+      if (/iPhone|iPad|iPod/i.test(userAgent)) {
+        instructions = 'On iPhone or iPad, open BearX in Safari, tap Share, then choose “Add to Home Screen”.';
+      } else if (/Android/i.test(userAgent)) {
+        instructions = 'On Android, open BearX in Chrome, tap the three-dot menu, then choose “Install app” or “Add to Home screen”.';
+      }
+      installInstructions.textContent = instructions;
+      installInstructions.classList.remove('hidden');
+    }
+
+    installAppBtn.addEventListener('click', async () => {
+      if (isInstalledApp()) {
+        updateInstallState();
+        return;
+      }
+      if (!deferredInstallPrompt) {
+        showManualInstallInstructions();
+        return;
+      }
+      try {
+        await deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          installStatus.textContent = 'Installation started. Complete the confirmation shown by your browser.';
+        } else {
+          installStatus.textContent = 'Installation was dismissed. You can install BearX later from your browser menu.';
+        }
+      } catch (error) {
+        console.error('BearX install prompt failed:', error);
+        installStatus.textContent = 'The browser could not open the install prompt. Use the browser menu to install BearX.';
+        showManualInstallInstructions();
+      } finally {
+        deferredInstallPrompt = null;
+        updateInstallState();
+      }
+    });
+
+    window.addEventListener('beforeinstallprompt', (event) => {
+      event.preventDefault();
+      deferredInstallPrompt = event;
+      installInstructions.classList.add('hidden');
+      updateInstallState();
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      installStatus.textContent = 'BearX was installed successfully.';
+      updateInstallState();
+    });
+
+    function updateOfflineNotice() {
+      offlineNotice.classList.toggle('hidden', navigator.onLine);
+    }
+
+    window.addEventListener('online', updateOfflineNotice);
+    window.addEventListener('offline', updateOfflineNotice);
+    updateOfflineNotice();
+
+    if ('serviceWorker' in navigator && window.isSecureContext) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js', {
+          scope: './',
+          updateViaCache: 'none'
+        })
+          .then(() => {
+            pwaStatus.textContent = 'Offline app shell is ready. AI chat and PDF processing need internet.';
+          })
+          .catch((error) => {
+            console.error('BearX service worker registration failed:', error);
+            pwaStatus.textContent = 'Offline support could not start. Check the browser console and serve BearX over HTTPS or localhost.';
+          });
+      }, { once: true });
+    } else {
+      pwaStatus.textContent = 'Offline support requires a browser with service worker support over HTTPS or localhost.';
+    }
+
+    updateInstallState();
     updateSidebarUser();
     loadCurrentSession();
   </script>
