@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
-from sqlalchemy import func, select
+from sqlalchemy import func, inspect, select, text
 from sqlalchemy.exc import OperationalError
 import pymupdf
 
@@ -52,6 +52,30 @@ class PersistenceApiTests(unittest.TestCase):
 
     def tearDown(self) -> None:
         database.engine.dispose()
+
+    def test_startup_does_not_create_dashboard_tables_in_the_auth_database(self) -> None:
+        Base.metadata.drop_all(database.engine)
+        User.__table__.create(database.engine)
+        with database.engine.begin() as connection:
+            connection.execute(text("CREATE TABLE goals (id TEXT PRIMARY KEY, title TEXT)"))
+            connection.execute(
+                text("INSERT INTO goals (id, title) VALUES ('legacy-goal', 'Keep this goal')")
+            )
+            connection.execute(text("CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT)"))
+
+        with TestClient(app):
+            pass
+
+        table_names = set(inspect(database.engine).get_table_names())
+        self.assertTrue({"users", "goals", "tasks"}.issubset(table_names))
+        self.assertFalse(any(name.startswith("bearx_goal_studio_") for name in table_names))
+        self.assertNotIn("conversations", table_names)
+        self.assertNotIn("messages", table_names)
+        with database.engine.connect() as connection:
+            legacy_goal = connection.execute(
+                text("SELECT title FROM goals WHERE id = 'legacy-goal'")
+            ).scalar_one()
+        self.assertEqual(legacy_goal, "Keep this goal")
 
     def test_database_health_failure_is_safely_logged(self) -> None:
         with patch(
@@ -280,10 +304,21 @@ class PersistenceApiTests(unittest.TestCase):
         with self.assertRaises(IdempotencyConflict):
             save_user_message(user_id, conversation["id"], request_id, "Different")
 
-    def test_orm_metadata_contains_only_existing_tables_and_physical_types(self) -> None:
+    def test_orm_metadata_contains_current_and_goal_management_tables(self) -> None:
         self.assertEqual(
             set(Base.metadata.tables),
-            {"users", "conversations", "messages", "login_history", "user_activity"},
+            {
+                "users",
+                "conversations",
+                "messages",
+                "login_history",
+                "user_activity",
+                "bearx_goal_studio_goals",
+                "bearx_goal_studio_tasks",
+                "bearx_goal_studio_chat",
+                "bearx_goal_studio_task_verifications",
+                "bearx_goal_studio_notifications",
+            },
         )
         self.assertEqual(User.__table__.c.id.type.__class__.__name__, "Uuid")
         self.assertEqual(Message.__table__.c.id.type.__class__.__name__, "Uuid")

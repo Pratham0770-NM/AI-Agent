@@ -29,6 +29,15 @@ def get_gemini_model() -> str:
     return os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
 
 
+def get_goal_storage_mode() -> str:
+    mode = os.getenv("BEARX_GOAL_STORAGE_MODE", "supabase").strip().lower()
+    if mode not in {"supabase", "local_demo"}:
+        raise ConfigurationError(
+            "BEARX_GOAL_STORAGE_MODE must be 'supabase' or 'local_demo'."
+        )
+    return mode
+
+
 def get_cors_origins() -> List[str]:
     default_origins = (
         "http://localhost:3000,http://127.0.0.1:3000,"

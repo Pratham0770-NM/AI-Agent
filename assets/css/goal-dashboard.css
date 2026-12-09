@@ -1,0 +1,121 @@
+.goal-dashboard {
+  position: relative;
+  z-index: 1;
+  max-height: calc(var(--bearx-viewport-height, 100vh) - 6.5rem);
+  overflow: auto;
+  padding: clamp(0.5rem, 2vw, 1.5rem);
+}
+
+#workspaceCenter.goal-workspace-wide { max-width: 90rem; align-items: stretch; }
+.goal-dashboard:not(.hidden) ~ #heroSection { display: none; }
+.goal-agent-choice { min-height: 16rem; backdrop-filter: blur(18px); }
+.goal-glass {
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: linear-gradient(145deg, rgba(20, 20, 30, 0.92), rgba(13, 13, 20, 0.96));
+  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(18px);
+}
+.goal-timeline {
+  position: relative;
+  padding-left: 2.3rem;
+}
+.goal-timeline::before {
+  position: absolute;
+  top: 1.35rem;
+  bottom: 1.35rem;
+  left: 0.78rem;
+  width: 1px;
+  background: linear-gradient(to bottom, rgba(167, 139, 250, 0.7), rgba(56, 189, 248, 0.12));
+  content: "";
+}
+.goal-timeline-item { position: relative; }
+.goal-step-badge {
+  position: absolute;
+  top: 0.1rem;
+  left: -2.3rem;
+  display: grid;
+  width: 1.6rem;
+  height: 1.6rem;
+  place-items: center;
+  border: 1px solid rgba(167, 139, 250, 0.35);
+  border-radius: 9999px;
+  background: #171522;
+  color: #ddd6fe;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+.goal-progress-ring { transform: rotate(-90deg); }
+.goal-kanban { display: grid; grid-template-columns: repeat(3, minmax(245px, 1fr)); gap: 0.9rem; }
+.goal-kanban-column { min-height: 15rem; }
+.goal-task-card { cursor: grab; }
+.goal-task-card:active { cursor: grabbing; }
+.goal-task-card.is-dragging { opacity: 0.42; }
+.goal-column-drop.is-over { border-color: rgba(251, 191, 36, 0.55); background: rgba(251, 191, 36, 0.05); }
+.goal-chat-drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  z-index: 80;
+  display: flex;
+  width: min(420px, 100vw);
+  flex-direction: column;
+  border-left: 1px solid rgba(255, 255, 255, 0.11);
+  background: rgba(15, 15, 23, 0.96);
+  box-shadow: -20px 0 70px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(22px);
+  animation: goalSlideIn 0.24s ease-out both;
+}
+.goal-chat-drawer.hidden { display: none; }
+.goal-chat-drawer.goal-rescope-popover {
+  inset: auto 1.25rem 1.25rem auto;
+  height: min(36rem, calc(100dvh - 2.5rem));
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 1.25rem;
+}
+.goal-chat-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 79;
+  background: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(3px);
+}
+.goal-chat-backdrop.hidden { display: none; }
+.goal-verification-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 85;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: 1rem;
+  background: rgba(0, 0, 0, 0.76);
+  backdrop-filter: blur(10px);
+}
+.goal-verification-modal.hidden { display: none; }
+.goal-skeleton {
+  min-height: 4.25rem;
+  border-radius: 0.9rem;
+  background: linear-gradient(90deg, rgba(255,255,255,.035), rgba(255,255,255,.09), rgba(255,255,255,.035));
+  background-size: 220% 100%;
+  animation: goalShimmer 1.25s linear infinite;
+}
+.goal-confetti { animation: goalConfetti 0.7s ease-out both; }
+.goal-shake { animation: goalShake 0.32s ease-in-out; }
+@keyframes goalSlideIn { from { transform: translateX(24px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+@keyframes goalShimmer { to { background-position: -220% 0; } }
+@keyframes goalConfetti {
+  0% { transform: translateY(0) scale(.8); opacity: .2; }
+  45% { transform: translateY(-18px) scale(1.05); opacity: 1; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+@keyframes goalShake {
+  20%, 60% { transform: translateX(-4px); }
+  40%, 80% { transform: translateX(4px); }
+}
+@media (max-width: 760px) {
+  .goal-dashboard { max-height: calc(var(--bearx-viewport-height, 100vh) - 5.5rem); padding: 0.35rem; }
+  .goal-kanban { display: flex; overflow-x: auto; padding-bottom: 0.5rem; scroll-snap-type: x mandatory; }
+  .goal-kanban-column { min-width: min(82vw, 320px); scroll-snap-align: start; }
+  .goal-chat-drawer { inset: auto 0 0; width: 100%; max-height: 82dvh; border: 1px solid rgba(255,255,255,.11); border-radius: 1.2rem 1.2rem 0 0; }
+  .goal-chat-drawer.goal-rescope-popover { inset: auto 0 0; width: 100%; height: auto; max-height: 82dvh; border-radius: 1.2rem 1.2rem 0 0; }
+  @keyframes goalSlideIn { from { transform: translateY(24px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+}

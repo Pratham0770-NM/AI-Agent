@@ -17,6 +17,7 @@
   <meta name="bearx-api-base-url" content="http://127.0.0.1:8001" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css" />
+  <link rel="stylesheet" href="./assets/css/goal-dashboard.css" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -858,6 +859,40 @@
         </button>
         <button
           type="button"
+          data-nav="Goal Studio"
+          class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-full text-[13.5px] font-normal text-[#8e92a4] hover:bg-white/[0.04] transition-colors"
+          aria-current="false"
+        >
+          <span class="flex h-4 w-4 shrink-0 items-center justify-center text-violet-300" aria-hidden="true">✦</span>
+          <span class="sidebar-label">Goal Studio</span>
+        </button>
+        <button
+          type="button"
+          data-nav="Task Management"
+          class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-full text-[13.5px] font-normal text-[#8e92a4] hover:bg-white/[0.04] transition-colors"
+          aria-current="false"
+        >
+          <span class="flex h-4 w-4 shrink-0 items-center justify-center text-cyan-300" aria-hidden="true">✓</span>
+          <span class="sidebar-label">Task Management</span>
+        </button>
+        <button type="button" data-nav="Scheduling" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-full text-[13.5px] font-normal text-[#8e92a4] hover:bg-white/[0.04] transition-colors" aria-current="false">
+          <span class="flex h-4 w-4 shrink-0 items-center justify-center text-cyan-200" aria-hidden="true">◷</span>
+          <span class="sidebar-label">Scheduling</span>
+        </button>
+        <button type="button" data-nav="AI Rescheduling" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-full text-[13.5px] font-normal text-[#8e92a4] hover:bg-white/[0.04] transition-colors" aria-current="false">
+          <span class="flex h-4 w-4 shrink-0 items-center justify-center text-amber-200" aria-hidden="true">↻</span>
+          <span class="sidebar-label">AI Rescheduling</span>
+        </button>
+        <button type="button" data-nav="Analytics" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-full text-[13.5px] font-normal text-[#8e92a4] hover:bg-white/[0.04] transition-colors" aria-current="false">
+          <span class="flex h-4 w-4 shrink-0 items-center justify-center text-violet-200" aria-hidden="true">◔</span>
+          <span class="sidebar-label">Analytics</span>
+        </button>
+        <button type="button" data-nav="Notifications" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-full text-[13.5px] font-normal text-[#8e92a4] hover:bg-white/[0.04] transition-colors" aria-current="false">
+          <span class="flex h-4 w-4 shrink-0 items-center justify-center text-pink-200" aria-hidden="true">♢</span>
+          <span class="sidebar-label">Notifications</span>
+        </button>
+        <button
+          type="button"
           data-nav="Settings"
           class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-full text-[13.5px] font-normal text-[#8e92a4] hover:bg-white/[0.04] transition-colors"
           aria-current="false"
@@ -1073,6 +1108,32 @@
         </section>
 
         <!-- HERO STATE (3D Plasma Orb + Greeting Typography) -->
+        <section id="goalsPage" class="hidden goal-dashboard w-full max-w-6xl" aria-label="Goal Intelligence Dashboard">
+          <div id="goalAgentSelector" class="goal-selector">
+            <div class="mx-auto max-w-3xl text-center">
+              <span class="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[11px] text-gray-300"><span class="text-amber-300">🐻</span> BEARX GOAL INTELLIGENCE</span>
+              <h1 class="mt-5 text-3xl font-semibold tracking-tight text-white sm:text-4xl">Choose how you want to make progress</h1>
+              <p class="mt-3 text-sm text-[#9b9daf]">Select an agent to shape your goal into a plan you can act on.</p>
+            </div>
+            <div class="mx-auto mt-8 grid max-w-4xl gap-4 sm:grid-cols-2">
+              <button type="button" data-agent-choice="pathfinder" class="goal-agent-choice group rounded-2xl border border-violet-300/20 bg-gradient-to-br from-violet-500/[0.12] via-[#13121d] to-cyan-500/[0.06] p-6 text-left transition hover:-translate-y-1 hover:border-violet-300/50">
+                <span class="text-4xl" aria-hidden="true">🐻</span>
+                <span class="mt-5 block text-xl font-semibold text-white">Pathfinder</span>
+                <span class="mt-2 block text-sm leading-6 text-[#a6a7b8]">Structured learning path. Ordered milestones.</span>
+                <span class="mt-6 inline-flex rounded-full border border-violet-300/20 bg-violet-400/[0.08] px-3 py-1.5 text-xs font-medium text-violet-200">Build a learning plan <span class="ml-2">→</span></span>
+              </button>
+              <button type="button" data-agent-choice="momentum" class="goal-agent-choice group rounded-2xl border border-amber-300/20 bg-gradient-to-br from-amber-500/[0.12] via-[#171219] to-pink-500/[0.07] p-6 text-left transition hover:-translate-y-1 hover:border-amber-300/50">
+                <span class="text-4xl" aria-hidden="true">🐻</span>
+                <span class="mt-5 block text-xl font-semibold text-white">Momentum</span>
+                <span class="mt-2 block text-sm leading-6 text-[#a6a7b8]">Ship fast. 3-column sprint board.</span>
+                <span class="mt-6 inline-flex rounded-full border border-amber-300/20 bg-amber-400/[0.08] px-3 py-1.5 text-xs font-medium text-amber-100">Plan a shippable sprint <span class="ml-2">→</span></span>
+              </button>
+            </div>
+            <p class="mt-6 text-center text-xs text-[#74788a]">Your selection is saved in this browser. You can switch agents any time.</p>
+          </div>
+          <div id="goalDashboardRoot" class="hidden"></div>
+        </section>
+
         <div id="heroSection" class="flex flex-col items-center text-center mb-9 transition-all duration-300">
           <!-- 3D Iridescent Glass Plasma Orb -->
           <div class="orb-stage mb-7">
@@ -1850,6 +1911,7 @@
     const chatResponseSection = document.getElementById('chatResponseSection');
     const settingsPage = document.getElementById('settingsPage');
     const helpPage = document.getElementById('helpPage');
+    const goalsPage = document.getElementById('goalsPage');
     const workspaceTitle = document.getElementById('workspaceTitle');
     const workspaceSubtitle = document.getElementById('workspaceSubtitle');
     const settingsAccountStatus = document.getElementById('settingsAccountStatus');
@@ -1935,20 +1997,44 @@
     window.visualViewport?.addEventListener('resize', syncViewportHeight, { passive: true });
 
     function switchWorkspacePage(requestedPage) {
-      const page = ['Settings', 'Help & Support'].includes(requestedPage)
+      const dashboardPages = [
+        'Goal Studio',
+        'Task Management',
+        'Scheduling',
+        'AI Rescheduling',
+        'Analytics',
+        'Notifications'
+      ];
+      const page = ['Settings', 'Help & Support', ...dashboardPages].includes(requestedPage)
         ? requestedPage
         : 'Intelligence';
       const isChatPage = page === 'Intelligence';
+      const isGoalPage = dashboardPages.includes(page);
 
       settingsPage.classList.toggle('hidden', page !== 'Settings');
       helpPage.classList.toggle('hidden', page !== 'Help & Support');
+      goalsPage.classList.toggle('hidden', !isGoalPage);
       promptArea.classList.toggle('hidden', !isChatPage);
       heroSection.classList.toggle('hidden', !isChatPage || workspaceHasMessages);
       chatResponseSection.classList.toggle('hidden', !isChatPage || !workspaceHasMessages);
       workspaceTitle.textContent = page;
       workspaceSubtitle.textContent = page === 'Settings'
         ? 'Make BearX yours'
-        : (page === 'Help & Support' ? 'Support and getting started' : 'Ask BearX anything');
+        : (page === 'Help & Support'
+          ? 'Support and getting started'
+          : (page === 'Goal Studio'
+            ? 'Turn your goals into a clear path forward'
+            : (page === 'Task Management'
+              ? 'Track tasks and verify your progress'
+              : (page === 'Scheduling'
+                ? 'See when each task is due'
+                : (page === 'AI Rescheduling'
+                  ? 'Adapt your schedule with BearX'
+                  : (page === 'Analytics'
+                    ? 'Measure progress and consistency'
+                    : (page === 'Notifications'
+                      ? 'Deadlines and schedule updates'
+                      : 'Ask BearX anything')))))));
 
       navItems.forEach((item) => {
         const active = item.getAttribute('data-nav') === page;
@@ -1966,6 +2052,10 @@
       if (page === 'Settings') updateSettingsAccount();
       closeMobileMenu();
     }
+
+    window.addEventListener('bearx:switch-workspace-page', (event) => {
+      switchWorkspacePage(event.detail?.page);
+    });
 
     function updateSettingsAccount() {
       settingsAccountStatus.textContent = currentUser
@@ -3005,6 +3095,8 @@
       } else {
         await createNewChat(false);
       }
+      switchWorkspacePage('Goal Studio');
+      window.dispatchEvent(new Event('bearx:goals-ready'));
     }
 
     authSwitchBtn.addEventListener('click', () => {
@@ -3120,8 +3212,12 @@
       } catch (error) {
         currentUser = null;
         updateSidebarUser();
-        openAuthModal();
-        if (error.status !== 401) setAuthError(error.message || 'Could not connect to BearX. Check that the backend is running.');
+        switchWorkspacePage('Goal Studio');
+        window.dispatchEvent(new Event('bearx:goals-ready'));
+        if (error.status !== 401) {
+          openAuthModal();
+          setAuthError(error.message || 'Could not connect to BearX. Check that the backend is running.');
+        }
       }
     }
 
@@ -3234,5 +3330,6 @@
     updateSidebarUser();
     loadCurrentSession();
   </script>
+  <script src="./assets/scripts/goal-dashboard.js"></script>
 </body>
 </html>

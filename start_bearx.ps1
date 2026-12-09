@@ -14,6 +14,7 @@ $frontendPort = 5500
 $backendPort = 8001
 $frontendUrl = "http://127.0.0.1:$frontendPort"
 $backendUrl = "http://127.0.0.1:$backendPort"
+$goalStorageMode = "supabase"
 
 $hash = [System.Security.Cryptography.SHA256]::Create()
 try {
@@ -41,6 +42,36 @@ function Test-BearXFrontend {
     }
 }
 
+function Test-BearXAnalyzeContract {
+    param([object]$OpenApi)
+
+    $route = $OpenApi.paths.PSObject.Properties |
+        Where-Object { $_.Name -eq "/api/goal/analyze" } |
+        Select-Object -First 1
+    if ($null -eq $route -or $null -eq $route.Value.post) {
+        return $false
+    }
+
+    $schemaReference = $route.Value.post.requestBody.content.'application/json'.schema.'$ref'
+    if (-not $schemaReference) {
+        return $false
+    }
+
+    $schemaName = ($schemaReference -split "/")[-1]
+    $requestSchema = $OpenApi.components.schemas.$schemaName
+    if ($null -eq $requestSchema -or $null -eq $requestSchema.properties) {
+        return $false
+    }
+
+    $fields = @($requestSchema.properties.PSObject.Properties.Name)
+    foreach ($field in @("agent", "details", "constraints", "target_deadline")) {
+        if ($fields -notcontains $field) {
+            return $false
+        }
+    }
+    return $true
+}
+
 function Test-BearXBackend {
     try {
         $response = Invoke-RestMethod -Uri "$backendUrl/" -TimeoutSec 3
@@ -49,13 +80,48 @@ function Test-BearXBackend {
         }
 
         $openApi = Invoke-RestMethod -Uri "$backendUrl/openapi.json" -TimeoutSec 3
-        $streamRoute = $openApi.paths.PSObject.Properties |
-            Where-Object { $_.Name -eq "/chat/stream" } |
-            Select-Object -First 1
-        return (
-            ($null -ne $streamRoute) -and
-            ($streamRoute.Value.PSObject.Properties.Name -contains "post")
+        $requiredRoutes = @(
+            @{ Path = "/chat/stream"; Method = "post" },
+            @{ Path = "/api/goal/analyze"; Method = "post" },
+            @{ Path = "/api/goal/approve"; Method = "post" },
+            @{ Path = "/api/goal/not-approve"; Method = "post" },
+            @{ Path = "/api/goal/chat"; Method = "post" },
+            @{ Path = "/api/goals/{goal_id}"; Method = "delete" },
+            @{ Path = "/api/goals/{goal_id}/schedule"; Method = "delete" },
+            @{ Path = "/api/tasks/{task_id}"; Method = "delete" },
+            @{ Path = "/api/schedule/plan"; Method = "post" },
+            @{ Path = "/api/schedule/reschedule"; Method = "post" },
+            @{ Path = "/api/reschedule"; Method = "post" },
+            @{ Path = "/api/schedule"; Method = "get" },
+            @{ Path = "/api/schedules"; Method = "get" },
+            @{ Path = "/api/tasks/{task_id}/schedule"; Method = "patch" },
+            @{ Path = "/api/analytics"; Method = "get" },
+            @{ Path = "/api/notifications"; Method = "get" },
+            @{ Path = "/api/notifications/read"; Method = "post" },
+            @{ Path = "/api/notifications/{notification_id}/remind-later"; Method = "post" },
+            @{ Path = "/api/notifications/{notification_id}/dismiss"; Method = "post" },
+            @{ Path = "/api/goals/current"; Method = "get" },
+            @{ Path = "/api/tasks"; Method = "get" },
+            @{ Path = "/api/tasks/{task_id}/complete"; Method = "post" },
+            @{ Path = "/api/tasks/{task_id}/verify"; Method = "post" },
+            @{ Path = "/api/tasks/{task_id}/move"; Method = "patch" },
+            @{ Path = "/api/goals/{goal_id}/tasks"; Method = "post" }
         )
+        foreach ($route in $requiredRoutes) {
+            $routeProperty = $openApi.paths.PSObject.Properties |
+                Where-Object { $_.Name -eq $route.Path } |
+                Select-Object -First 1
+            if (
+                $null -eq $routeProperty -or
+                $routeProperty.Value.PSObject.Properties.Name -notcontains $route.Method
+            ) {
+                return $false
+            }
+        }
+        if (-not (Test-BearXAnalyzeContract -OpenApi $openApi)) {
+            return $false
+        }
+        return $true
     }
     catch {
         return $false
@@ -135,6 +201,19 @@ function Start-BearXService {
                 throw "Backend configuration file not found at 'backend\.env'. Create it from backend\.env.example and configure it without printing secrets."
             }
 
+            $storageProbe = "from dotenv import load_dotenv; import os; load_dotenv(r'$backendEnv'); url=os.getenv('SUPABASE_URL','').strip(); key=os.getenv('SUPABASE_KEY','').strip(); print('supabase' if url and key else ('local_demo' if not url and not key else 'invalid'))"
+            $storageModeOutput = & $python -c $storageProbe
+            if ($LASTEXITCODE -ne 0) {
+                throw "Could not determine Goal Studio storage mode from backend configuration."
+            }
+            $goalStorageMode = ([string]($storageModeOutput | Select-Object -Last 1)).Trim()
+            if ($goalStorageMode -eq "invalid") {
+                throw "Set both SUPABASE_URL and SUPABASE_KEY, or leave both unset for the approved local demo mode."
+            }
+            if ($goalStorageMode -eq "local_demo") {
+                Write-Warning "SUPABASE_URL and SUPABASE_KEY are absent. Goal Studio will use process-local demo storage; data resets when the backend restarts."
+            }
+
             $port = $backendPort
             $ready = { Test-BearXBackend }
             $workingDirectory = $backendRoot
@@ -159,15 +238,72 @@ function Start-BearXService {
             $ownerName = if ($owner) { $owner.ProcessName } else { "unknown process" }
             if ($Name -eq "backend") {
                 $isBearXBackend = $false
+                $hasChatStreamRoute = $false
+                $hasGoalAnalyzeContract = $false
+                $missingGoalRoutes = @()
                 try {
                     $root = Invoke-RestMethod -Uri "$backendUrl/" -TimeoutSec 3
                     $isBearXBackend = $root.application -eq "BearX Personal AI Assistant"
+                    if ($isBearXBackend) {
+                        $openApi = Invoke-RestMethod -Uri "$backendUrl/openapi.json" -TimeoutSec 3
+                        $hasGoalAnalyzeContract = Test-BearXAnalyzeContract -OpenApi $openApi
+                        $hasChatStreamRoute = $null -ne (
+                            $openApi.paths.PSObject.Properties |
+                                Where-Object { $_.Name -eq "/chat/stream" -and $_.Value.PSObject.Properties.Name -contains "post" } |
+                                Select-Object -First 1
+                        )
+                        $goalRoutes = @(
+                            @{ Path = "/api/goal/analyze"; Method = "post" },
+                            @{ Path = "/api/goal/approve"; Method = "post" },
+                            @{ Path = "/api/goal/not-approve"; Method = "post" },
+                            @{ Path = "/api/goal/chat"; Method = "post" },
+                            @{ Path = "/api/goals/{goal_id}"; Method = "delete" },
+                            @{ Path = "/api/goals/{goal_id}/schedule"; Method = "delete" },
+                            @{ Path = "/api/tasks/{task_id}"; Method = "delete" },
+                            @{ Path = "/api/schedule/plan"; Method = "post" },
+                            @{ Path = "/api/schedule/reschedule"; Method = "post" },
+                            @{ Path = "/api/reschedule"; Method = "post" },
+                            @{ Path = "/api/schedule"; Method = "get" },
+                            @{ Path = "/api/schedules"; Method = "get" },
+                            @{ Path = "/api/tasks/{task_id}/schedule"; Method = "patch" },
+                            @{ Path = "/api/analytics"; Method = "get" },
+                            @{ Path = "/api/notifications"; Method = "get" },
+                            @{ Path = "/api/notifications/read"; Method = "post" },
+                            @{ Path = "/api/notifications/{notification_id}/remind-later"; Method = "post" },
+                            @{ Path = "/api/notifications/{notification_id}/dismiss"; Method = "post" },
+                            @{ Path = "/api/goals/current"; Method = "get" },
+                            @{ Path = "/api/tasks"; Method = "get" },
+                            @{ Path = "/api/tasks/{task_id}/complete"; Method = "post" },
+                            @{ Path = "/api/tasks/{task_id}/verify"; Method = "post" },
+                            @{ Path = "/api/tasks/{task_id}/move"; Method = "patch" },
+                            @{ Path = "/api/goals/{goal_id}/tasks"; Method = "post" }
+                        )
+                        foreach ($route in $goalRoutes) {
+                            $routeProperty = $openApi.paths.PSObject.Properties |
+                                Where-Object { $_.Name -eq $route.Path } |
+                                Select-Object -First 1
+                            if (
+                                $null -eq $routeProperty -or
+                                $routeProperty.Value.PSObject.Properties.Name -notcontains $route.Method
+                            ) {
+                                $missingGoalRoutes += $route.Path
+                            }
+                        }
+                    }
                 }
                 catch {
                     $isBearXBackend = $false
                 }
                 if ($isBearXBackend) {
-                    throw "A BearX backend is listening on port $port but does not publish POST /chat/stream. No process was stopped; restart that backend, then run .\start_bearx.ps1."
+                    if (-not $hasChatStreamRoute) {
+                        throw "A BearX backend is listening on port $port but does not publish POST /chat/stream. No process was stopped; restart that backend, then run .\start_bearx.ps1."
+                    }
+                    if ($missingGoalRoutes.Count -gt 0) {
+                        throw "A stale BearX backend is listening on port $port and is missing Goal Studio routes: $($missingGoalRoutes -join ', '). No process was stopped; restart the backend, then run .\start_bearx.ps1."
+                    }
+                    if (-not $hasGoalAnalyzeContract) {
+                        throw "A stale BearX backend is listening on port $port and rejects current Goal Studio fields such as target_deadline. No process was stopped; stop the old BearX backend and run .\start_bearx.ps1."
+                    }
                 }
             }
             throw "Port $port is occupied by $ownerName (PID $ownerId), not a responding BearX $Name service."
@@ -175,14 +311,36 @@ function Start-BearXService {
 
         $standardOutput = Join-Path $stateDirectory "$Name.out.log"
         $standardError = Join-Path $stateDirectory "$Name.err.log"
-        $process = Start-Process `
-            -FilePath $python `
-            -ArgumentList ($arguments -join " ") `
-            -WorkingDirectory $workingDirectory `
-            -WindowStyle Hidden `
-            -RedirectStandardOutput $standardOutput `
-            -RedirectStandardError $standardError `
-            -PassThru
+        $previousGoalStorageMode = [Environment]::GetEnvironmentVariable(
+            "BEARX_GOAL_STORAGE_MODE",
+            "Process"
+        )
+        try {
+            if ($Name -eq "backend") {
+                [Environment]::SetEnvironmentVariable(
+                    "BEARX_GOAL_STORAGE_MODE",
+                    $goalStorageMode,
+                    "Process"
+                )
+            }
+            $process = Start-Process `
+                -FilePath $python `
+                -ArgumentList ($arguments -join " ") `
+                -WorkingDirectory $workingDirectory `
+                -WindowStyle Hidden `
+                -RedirectStandardOutput $standardOutput `
+                -RedirectStandardError $standardError `
+                -PassThru
+        }
+        finally {
+            if ($Name -eq "backend") {
+                [Environment]::SetEnvironmentVariable(
+                    "BEARX_GOAL_STORAGE_MODE",
+                    $previousGoalStorageMode,
+                    "Process"
+                )
+            }
+        }
 
         $isReady = $false
         for ($attempt = 0; $attempt -lt 60; $attempt++) {
@@ -240,6 +398,12 @@ function Test-BackendIntegration {
     $health = Invoke-RestMethod -Uri "$backendUrl/health" -TimeoutSec 20
     if (-not $health.database_connected) {
         throw "Backend health check reports the database is unavailable."
+    }
+    if ($health.goal_storage_mode -ne "local_demo" -and -not $health.supabase_connected) {
+        throw "Backend health check reports Supabase is unavailable."
+    }
+    if ($health.goal_storage_mode -eq "local_demo") {
+        Write-Warning "Goal Studio is using process-local demo storage. Data will reset when the backend restarts."
     }
     if (-not $health.gemini_configured) {
         throw "Backend health check reports the Gemini API key/model is not configured. The key was not displayed."
@@ -316,8 +480,16 @@ function Test-FrontendResources {
         if ($response.StatusCode -ne 200) {
             throw "Frontend resource '$resource' returned HTTP $($response.StatusCode)."
         }
-        if ($resource -eq "index.html" -and $response.Headers["Cache-Control"] -notmatch "\bno-store\b") {
-            throw "Frontend index.html is cacheable; check the local frontend server's no-store headers."
+        if ($resource -eq "index.html") {
+            $cacheControl = [string]$response.Headers["Cache-Control"]
+            $isFreshOnEveryRequest = (
+                $cacheControl -match "\bno-store\b" -or
+                $cacheControl -match "\bno-cache\b" -or
+                $cacheControl -match "\bmax-age\s*=\s*0\b"
+            )
+            if (-not $isFreshOnEveryRequest) {
+                throw "Frontend index.html may be served stale; configure no-store, no-cache, or max-age=0."
+            }
         }
     }
     Write-Output "Frontend entry page, PWA files, and image resources: OK"

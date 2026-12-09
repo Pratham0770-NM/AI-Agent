@@ -47,10 +47,15 @@ class SecurityAndPerformanceTests(unittest.TestCase):
         database.configure_database(f"sqlite+pysqlite:///{database_path}")
         Base.metadata.create_all(database.engine)
         request_rate_limiter.clear()
+        self.supabase_health_patch = patch(
+            "app.api.routes.check_supabase_connection"
+        )
+        self.supabase_health_patch.start()
         self.client = TestClient(app)
 
     def tearDown(self) -> None:
         self.client.close()
+        self.supabase_health_patch.stop()
         database.engine.dispose()
         self.temporary_directory.cleanup()
         request_rate_limiter.clear()

@@ -11,7 +11,12 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.agent.graph import agent_graph
 from app.api.dependencies import require_current_user
-from app.config import ConfigurationError, get_api_key, get_gemini_model
+from app.config import (
+    ConfigurationError,
+    get_api_key,
+    get_gemini_model,
+    get_goal_storage_mode,
+)
 from app.database import check_database_connection
 from app.schemas import (
     ChatRequest,
@@ -50,6 +55,8 @@ from app.services.postgres import (
     save_assistant_message,
     save_user_message,
 )
+from app.services.supabase_client import check_supabase_connection
+from app.services.supabase_client import SupabaseStoreError
 
 
 router = APIRouter()
@@ -103,12 +110,23 @@ def health() -> dict:
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="The database is temporarily unavailable.",
         ) from exc
+    storage_mode = get_goal_storage_mode()
+    if storage_mode == "supabase":
+        try:
+            check_supabase_connection()
+        except (ConfigurationError, SupabaseStoreError) as exc:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=str(exc),
+            ) from exc
 
     return {
         "status": "running",
         "gemini_configured": gemini_configured,
         "agent_graph_initialized": agent_graph is not None,
         "database_connected": True,
+        "goal_storage_mode": storage_mode,
+        "supabase_connected": storage_mode == "supabase",
     }
 
 

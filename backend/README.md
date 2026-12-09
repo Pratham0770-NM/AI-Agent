@@ -1,6 +1,6 @@
 # BearX Personal AI Assistant Backend
 
-FastAPI exposes BearX's authenticated chat, conversation, and profile APIs. LangGraph runs the AI workflow and Google Gemini generates responses through `ChatGoogleGenerativeAI`. SQLAlchemy and psycopg persist accounts, conversations, messages, login information, and user activity in the five existing Supabase tables. There are no `sessions` or `strategies` tables. LangGraph's in-memory checkpointer handles active threads; persisted messages restore context after a backend restart.
+FastAPI exposes BearX's authenticated chat, goal/task, scheduling, analytics, and notification APIs. LangGraph runs the chat workflow and Google Gemini generates responses through `ChatGoogleGenerativeAI`; the goal agent requests JSON output and validates each mode against Pydantic response schemas. SQLAlchemy/psycopg persist BearX authentication and general conversations through `DATABASE_URL`; Goal Studio uses the Supabase Python client when `SUPABASE_URL` and `SUPABASE_KEY` are configured.
 
 ## Folder guide
 
@@ -8,6 +8,13 @@ FastAPI exposes BearX's authenticated chat, conversation, and profile APIs. Lang
 - `app/config.py` loads environment variables and validates required configuration.
 - `app/schemas.py` validates API requests.
 - `app/api/routes.py` exposes health, chat, conversation, and reset endpoints. Legacy strategy routes return HTTP 501 because the database has no strategies table.
+- `app/api/goal_routes.py` exposes authenticated goal analysis, approval, correction chat, task verification, board movement, and task creation.
+- `app/goal_schemas.py` validates goal-agent requests and every agent/mode response shape.
+- `app/services/goal_agent.py` routes Pathfinder and Momentum modes through Gemini's JSON response mode and validates generated JSON before it reaches dashboard state.
+- `app/services/supabase_goal_store.py` persists user-scoped goals, tasks, milestones, schedules, schedule items, verifications, goal chat, activity, analytics reports, reschedule decisions, and notifications through Supabase REST.
+- `app/services/supabase_client.py` creates the server-side Supabase client from environment variables and checks connectivity.
+- `app/services/local_demo_goal_store.py` keeps Goal Studio data in process memory for local demonstrations when both Supabase settings are absent.
+- The static Goal Studio UI lives in `../index.html`, `../assets/scripts/goal-dashboard.js`, and `../assets/css/goal-dashboard.css`; TypeScript response contracts live under `../components/`.
 - `app/api/auth_routes.py` exposes registration, login, logout, and profile endpoints.
 - `app/api/dependencies.py` resolves authenticated users from the session cookie.
 - `app/agent/state.py` defines the LangGraph message state.
@@ -44,9 +51,9 @@ if (-not (Test-Path .env)) {
 }
 ```
 
-If `backend\.env` does not already exist, copy `.env.example` to `.env`. Set `DATABASE_URL` to the Supabase PostgreSQL connection URL and keep it only in `backend\.env`. Add your Gemini API key to `GOOGLE_API_KEY` in that file. Do not overwrite an existing `.env`, print secrets, or commit them. The model defaults to `gemini-3.5-flash-lite`; set `GEMINI_MODEL` to a model available to your Google account if needed.
+If `backend\.env` does not already exist, copy `.env.example` to `.env`. Configure `DATABASE_URL` for the existing BearX authentication/general-chat database, `SUPABASE_URL` and the server-only service-role `SUPABASE_KEY` for dashboard storage, and `GOOGLE_API_KEY` for Gemini. Never place the service-role key in the frontend, print it, or commit it. Do not overwrite an existing `.env`. When both Supabase settings are absent, `start_bearx.ps1` enables process-local demo storage for Goal Studio; demo data disappears when the backend restarts and is not written to Supabase. If only one Supabase setting is present, startup reports a configuration error. The model defaults to `gemini-3.5-flash-lite`; set `GEMINI_MODEL` to a model available to your Google account if needed.
 
-The Supabase schema already exists. **Do not run Alembic migrations** against it: the checked-in historical migration describes a different schema and may alter or drop objects. The SQLite import utility reads the source in read-only mode; it refuses to import if it finds legacy session or strategy rows that have no corresponding Supabase tables.
+Apply `migrations/0006_supabase_goal_dashboard.sql` in the Supabase SQL editor before starting the updated backend. It adds the metadata columns needed to preserve Pathfinder/Momentum plans, task acceptance criteria, verification feedback, schedule preferences, analytics links, reschedule task links, and the notifications table. The application does not run DDL at startup. Do not run the historical Alembic revision against Supabase. The SQLite import utility remains read-only and applies only to the separate `DATABASE_URL` database.
 
 Do not run the SQLite import unless you have separately reviewed the source data and approved importing the supported users, conversations, and messages. The importer never deletes or changes the SQLite file.
 
@@ -64,7 +71,7 @@ To start both services manually from the project root:
 .\start_bearx.ps1
 ```
 
-The launcher uses `backend\.venv\Scripts\python.exe`, starts only missing services, verifies the frontend resources, FastAPI docs, database health, Gemini configuration, authentication guard, and local CORS, and prints no credentials. It keeps launched servers running after the launcher exits. To stop only the service processes launched and recorded by this project:
+The launcher uses `backend\.venv\Scripts\python.exe`, starts only missing services, verifies the frontend resources, required Goal Studio API routes, FastAPI docs, database health, Gemini configuration, authentication guard, and local CORS, and prints no credentials. It keeps launched servers running after the launcher exits. To stop only the service processes launched and recorded by this project:
 
 ```powershell
 .\STOP_BEARX.ps1
@@ -92,6 +99,34 @@ Interactive API documentation is available at http://127.0.0.1:8001/docs. Except
 | POST | `/pdf/upload` | Authenticated multipart PDF upload and text extraction |
 | DELETE | `/pdf/{document_id}` | Remove the current user's in-memory PDF context |
 | POST | `/reset` | Clear messages in an owned conversation |
+| POST | `/api/goal/analyze` | Generate and persist a Pathfinder plan or Momentum sprint |
+| POST | `/api/goal/approve` | Decompose an owned draft into database-backed tasks |
+| POST | `/api/goal/not-approve` | Start a goal-scoped correction chat |
+| POST | `/api/goal/chat` | Correct a draft plan from feedback and persist the conversation |
+| DELETE | `/api/goals/{id}` | Delete an owned goal and cascade its tasks, schedule, chat, verifications, and notifications |
+| DELETE | `/api/goals/{id}/schedule` | Clear due dates/preferences while keeping the goal and tasks |
+| POST | `/api/schedule/plan` | Apply daily capacity, working weekdays, and unavailable dates to pending tasks |
+| POST | `/api/schedule/reschedule` | Legacy-compatible schedule rescope endpoint |
+| POST | `/api/reschedule` | Ask Gemini to assign validated due dates to pending tasks, and persist decisions |
+| GET | `/api/schedule?goalId=...` | Read one goal's schedule; without `goalId`, list the user's tasks by due date |
+| GET | `/api/schedules?goalId=...` | Read schedules and their timeline items from Supabase |
+| GET | `/api/analytics?goalId=...` | Read counts, completion rate, streak, reports, and recent activity |
+| GET | `/api/notifications?goalId=...` | Read deadline, overdue, due-today/tomorrow, and recent rescheduling notices; `goalId` is optional |
+| POST | `/api/notifications/read` | Mark all active notifications for a goal, or selected `notificationIds`, as read |
+| POST | `/api/notifications/{id}/remind-later` | Snooze an owned goal notification |
+| POST | `/api/notifications/{id}/dismiss` | Dismiss an owned notification |
+| GET | `/api/tasks?goalId=...` | List tasks for an owned goal |
+| GET | `/api/goals/current?agent=...` | Load the latest goal, tasks, and correction chat |
+| POST | `/api/tasks/{id}/complete` | Generate agent-specific verification questions |
+| POST | `/api/tasks/{id}/verify` | Grade answers and mark passing tasks completed |
+| PATCH | `/api/tasks/{id}/move` | Persist Momentum board movement without bypassing verification |
+| PATCH | `/api/tasks/{id}/schedule` | Update a task's due date, priority, or effort across dashboards |
+| DELETE | `/api/tasks/{id}` | Delete an owned task and its verification history |
+| POST | `/api/goals/{id}/tasks` | Add a task to an approved goal |
+
+Goal Studio and Task Management are separate views. Deleting a goal removes its related dashboard data; deleting a schedule only clears due dates and resets scheduling preferences; deleting one task removes that task and its verification history. Dismissed notifications are retained in the database but excluded from the active notification list.
+
+Approval assigns ordered due dates across available workdays, spacing tasks one per day when no deadline is set and distributing them toward the target deadline when provided. Scheduling estimates effort against configured daily capacity, skips non-working weekdays and unavailable dates, and reports deadline conflicts through dashboard notifications. AI rescheduling accepts only a complete, validated mapping of pending task IDs to non-past, available dates; completed-task dates are preserved. Dashboard queries are filtered by the authenticated BearX user's ID; the server-side service-role key is never returned to the browser.
 | GET, POST | `/strategies` | Legacy endpoints return HTTP 501; no strategies table exists |
 | GET, PATCH, DELETE | `/strategies/{strategy_id}` | Legacy endpoints return HTTP 501; no strategies table exists |
 
@@ -100,7 +135,7 @@ Profile photos are not uploaded because this project has no configured object-st
 
 ## Persistence and security
 
-`DATABASE_URL` is required for runtime persistence and is loaded from `backend/.env` with `python-dotenv`. The URL is normalized to use the psycopg 3 driver. Supabase direct and pooler URLs default to `sslmode=require` when no SSL mode is specified; an explicit SSL mode is preserved. The app does not create or alter tables at startup. Keep the existing SQLite database unchanged. `DATABASE_PATH` selects that source file; relative paths resolve under `backend/`.
+`DATABASE_URL` is required for authentication and general chat. `SUPABASE_URL` and `SUPABASE_KEY` are required for Goal Studio and dashboard persistence. All three are loaded from `backend/.env` with `python-dotenv`. Keep the service-role key private and server-side. The URL in `DATABASE_URL` is normalized to use the psycopg 3 driver. `DATABASE_PATH` only selects the legacy SQLite import source; relative paths resolve under `backend/`.
 
 Passwords are stored as PBKDF2-HMAC-SHA256 hashes, never as plain text. The browser receives a random token in an HttpOnly, SameSite=Lax cookie; its hash and revocation event are stored in the TEXT `user_activity.details` column because there is no sessions table. The existing `user_activity.user_id` FK points to `user_activity.id`, so the application creates a self-referencing account anchor before writing that user's activity. `login_history.id` is also constrained to reference `users.id`; accordingly, it can hold only the latest login attempt per existing account, and attempts for unknown emails cannot be stored there. These are code-only compatibility workarounds, not schema corrections. Successful logins update `users.last_login`; failed attempts for known users, registration, logout, profile changes, and chat activity receive UTC timestamps. `role` determines administrator access and must never be accepted from user profile input. Set `AUTH_COOKIE_SECURE=true` when serving over HTTPS. CORS allows credentials only from the origins listed in `CORS_ORIGINS`.
 
@@ -144,13 +179,15 @@ The service worker cache is versioned and checks for updates after page load wit
 
 Deploy the backend as a Docker web service using `backend/Dockerfile` and `backend` as its build context. The image intentionally excludes `.env`, the local SQLite database, tests, and historical Alembic files. Configure these environment variables in the backend hosting provider's secret/environment settings:
 
-- `DATABASE_URL`: the existing Supabase PostgreSQL connection URL.
+- `DATABASE_URL`: the existing authentication/general-chat PostgreSQL connection URL.
+- `SUPABASE_URL`: the Supabase project URL.
+- `SUPABASE_KEY`: the server-only Supabase service-role key.
 - `GOOGLE_API_KEY`: the Gemini API key.
 - `GEMINI_MODEL`: optional; defaults to `gemini-3.5-flash-lite`.
 - `CORS_ORIGINS`: the exact HTTPS frontend origin, such as `https://app.example.com`.
 - `AUTH_COOKIE_SECURE`: `true`.
 
-Use HTTPS for both services and preferably assign them subdomains of the same registrable domain (for example, `app.example.com` and `api.example.com`) so the existing `SameSite=Lax` session cookie works reliably in browsers. Keep `DATABASE_URL` and `GOOGLE_API_KEY` only in the backend environment. Do not run Alembic or any DDL as part of deployment; the app connects to the five existing Supabase tables without creating or changing schema.
+Use HTTPS for both services and preferably assign them subdomains of the same registrable domain (for example, `app.example.com` and `api.example.com`) so the existing `SameSite=Lax` session cookie works reliably in browsers. Keep `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_KEY`, and `GOOGLE_API_KEY` only in the backend environment. Apply the Supabase SQL migration before deployment; the application itself performs no schema DDL.
 
 To run the backend tests locally from `backend/`:
 
